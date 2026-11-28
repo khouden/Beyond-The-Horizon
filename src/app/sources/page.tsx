@@ -2,137 +2,63 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { EXPERIMENTS } from "@/data/experiments";
-import {
-  SCIENTIFIC_SOURCES,
-  type EvidenceKind,
-  type ScientificSource,
-} from "@/data/sources";
+import { SCIENTIFIC_SOURCES, type EvidenceKind } from "@/data/sources";
 
 export const metadata: Metadata = {
   title: "Scientific Sources & References",
   description:
-    "Primary NASA, NOAA, USGS, CERN, and academic references supporting the measurements, geometry, and simulations in Beyond the Horizon.",
+    "Primary NASA, NOAA, USGS, CERN, and academic references behind Beyond the Horizon.",
 };
 
-const KIND_LABELS: Record<EvidenceKind, { label: string; badgeClass: string }> = {
-  observation: {
-    label: "Scientific Observation",
-    badgeClass: "border-ocean/35 bg-[#EEF4FA] text-ocean",
-  },
-  geodetic: {
-    label: "Geodetic Data",
-    badgeClass: "border-land/45 bg-[#EFF6F2] text-[#35634B]",
-  },
-  historical: {
-    label: "Historical Measurement",
-    badgeClass: "border-sunlight/50 bg-[#FDF8E8] text-[#8E680D]",
-  },
-  reference: {
-    label: "Mathematical / Physical Reference",
-    badgeClass: "border-border bg-background text-foreground",
-  },
+const KIND_LABELS: Record<EvidenceKind, { label: string; bg: string; text: string }> = {
+  observation: { label: "Observation", bg: "#EAF6FD", text: "#1C6EA4" },
+  geodetic: { label: "Earth Data", bg: "#ECF9F2", text: "#2A7B52" },
+  historical: { label: "History", bg: "#FFF8E6", text: "#9A6700" },
+  reference: { label: "Physics & Math", bg: "#EEF5FF", text: "#2F58C6" },
 };
 
 export default function SourcesPage() {
   const topics = Array.from(new Set(SCIENTIFIC_SOURCES.map((s) => s.topic)));
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6 lg:px-10 lg:py-20 space-y-16">
-      <header className="max-w-3xl space-y-4 border-b border-border pb-8">
-        <p className="font-mono text-xs uppercase tracking-widest text-primary">
-          Evidence & Methodology
-        </p>
-        <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl tracking-tight text-foreground">
-          Scientific sources & references
+    <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 lg:px-10 lg:py-16 space-y-12">
+      <header className="space-y-3 max-w-2xl">
+        <span className="inline-block rounded-full bg-secondary-bg px-4 py-1 text-xs font-bold text-primary">
+          Evidence &amp; Credits
+        </span>
+        <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-foreground">
+          Scientific sources &amp; references
         </h1>
-        <p className="prose-editorial text-base sm:text-lg text-muted">
-          Every number, formula, and geographical dataset in Beyond the Horizon
-          is grounded in published geodetic, astronomical, and educational
-          literature from NASA, NOAA, USGS, CERN Science in School, and
-          university optics resources.
+        <p className="text-base sm:text-lg text-muted">
+          Every simulation here is grounded in published resources from NASA,
+          NOAA, USGS, CERN Science in School, and university optics guides.
         </p>
       </header>
 
-      {/* Epistemic Distinction Guide */}
-      <section
-        aria-labelledby="epistemic-guide"
-        className="rounded-lg border border-border bg-surface p-6 sm:p-8 space-y-5"
-      >
-        <h2
-          id="epistemic-guide"
-          className="font-serif text-2xl text-foreground"
-        >
-          How we distinguish evidence from simulations
-        </h2>
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 text-xs leading-relaxed">
-          <div className="space-y-1.5">
-            <p className="font-mono font-semibold text-ocean uppercase">
-              1. Scientific Observations
-            </p>
-            <p className="text-muted">
-              Repeatable physical measurements made outdoors—such as hull-down
-              ships, solar noon shadow angles, lunar eclipse arcs, and star
-              altitudes.
-            </p>
-          </div>
-          <div className="space-y-1.5">
-            <p className="font-mono font-semibold text-highlight uppercase">
-              2. Mathematical Predictions
-            </p>
-            <p className="text-muted">
-              Quantitative outputs computed from spherical geometry, Newtonian
-              gravitation, or Haversine trigonometry inside our local browser
-              engine.
-            </p>
-          </div>
-          <div className="space-y-1.5">
-            <p className="font-mono font-semibold text-[#8E680D] uppercase">
-              3. Historical Measurements
-            </p>
-            <p className="text-muted">
-              Classic determinations such as Eratosthenes&apos; Alexandria–Syene
-              estimate, annotated with their historical assumptions.
-            </p>
-          </div>
-          <div className="space-y-1.5">
-            <p className="font-mono font-semibold text-foreground uppercase">
-              4. Simulation Assumptions & Visuals
-            </p>
-            <p className="text-muted">
-              Where scales or colors are exaggerated for clarity (e.g., 3D lunar
-              eclipse distances or Earth&apos;s red umbra), the diagram labels
-              them explicitly.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Sources Grouped by Topic */}
-      <div className="space-y-14">
+      <div className="space-y-10">
         {topics.map((topic) => {
-          const items: ScientificSource[] = SCIENTIFIC_SOURCES.filter(
-            (s) => s.topic === topic
-          );
+          const items = SCIENTIFIC_SOURCES.filter((s) => s.topic === topic);
           return (
-            <section key={topic} className="space-y-5">
-              <h2 className="font-serif text-2xl sm:text-3xl text-foreground border-b border-border pb-3">
+            <section key={topic} className="space-y-4">
+              <h2 className="font-display text-2xl font-bold text-foreground">
                 {topic}
               </h2>
-              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {items.map((src) => {
                   const badge = KIND_LABELS[src.kind];
                   return (
                     <div
                       key={src.id}
-                      className="rounded-md border border-border bg-surface p-5 flex flex-col justify-between gap-4"
+                      className="rounded-2xl border border-border bg-surface p-5 flex flex-col justify-between gap-3"
                     >
-                      <div className="space-y-2.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-mono text-xs text-muted">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-muted">
                             {src.publisher}
                           </span>
                           <span
-                            className={`rounded border px-2 py-0.5 font-mono text-[10px] ${badge.badgeClass}`}
+                            className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                            style={{ backgroundColor: badge.bg, color: badge.text }}
                           >
                             {badge.label}
                           </span>
@@ -141,7 +67,7 @@ export default function SourcesPage() {
                           href={src.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="group inline-flex items-start gap-1.5 text-base font-semibold text-foreground hover:text-primary transition-colors"
+                          className="group inline-flex items-start gap-1.5 text-base font-bold text-foreground hover:text-primary"
                         >
                           <span>{src.title}</span>
                           <ExternalLink
@@ -149,13 +75,12 @@ export default function SourcesPage() {
                             aria-hidden="true"
                           />
                         </a>
-                        <p className="text-xs sm:text-sm text-muted leading-relaxed">
+                        <p className="text-xs sm:text-sm text-muted">
                           {src.supports}
                         </p>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border text-[11px] font-mono">
-                        <span className="text-muted">Supports:</span>
+                      <div className="flex flex-wrap gap-1.5 pt-2 border-t border-border">
                         {src.experiments.map((slug) => {
                           const exp = EXPERIMENTS.find((e) => e.slug === slug);
                           if (!exp) return null;
@@ -163,9 +88,10 @@ export default function SourcesPage() {
                             <Link
                               key={slug}
                               href={`/experiments/${slug}`}
-                              className="rounded bg-background px-2 py-0.5 text-primary hover:underline border border-border"
+                              className="rounded-full px-2.5 py-0.5 text-[11px] font-bold text-foreground hover:opacity-80"
+                              style={{ backgroundColor: exp.pastelBg }}
                             >
-                              {exp.number} · {exp.title}
+                              {exp.title}
                             </Link>
                           );
                         })}

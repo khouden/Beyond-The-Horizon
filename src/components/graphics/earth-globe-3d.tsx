@@ -36,6 +36,8 @@ export interface EarthGlobe3DProps {
   showAxis?: boolean;
   showEquator?: boolean;
   showGraticule?: boolean;
+  showStars?: boolean;
+  showOrbitingSatellite?: boolean;
   sunDirection?: [number, number, number];
   /** Ambient fill light intensity (0.12 for dramatic terminator, 0.7 for daytime geography) */
   ambientIntensity?: number;
@@ -119,6 +121,8 @@ function EarthSceneContent({
   showAxis = false,
   showEquator = false,
   showGraticule = true,
+  showStars = false,
+  showOrbitingSatellite = false,
   sunDirection = [5, 2, 4],
   ambientIntensity = 0.35,
   pins = [],
@@ -132,7 +136,28 @@ function EarthSceneContent({
   onSelectLatLon,
 }: EarthGlobe3DProps & { isVisible: boolean; reducedMotion: boolean }) {
   const globeGroupRef = useRef<THREE.Group>(null);
+  const satRef = useRef<THREE.Group>(null);
   const radius = 1.4;
+
+  const starPositions = useMemo(() => {
+    if (!showStars) return null;
+    const count = 160;
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      // Deterministic pseudo-random spherical distribution
+      const a = Math.sin(i * 12.9898) * 43758.5453;
+      const b = Math.sin(i * 78.233) * 43758.5453;
+      const u = a - Math.floor(a);
+      const v = b - Math.floor(b);
+      const theta = u * Math.PI * 2;
+      const phi = Math.acos(2 * v - 1);
+      const r = 9.5;
+      arr[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      arr[i * 3 + 1] = r * Math.cos(phi);
+      arr[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    return arr;
+  }, [showStars]);
 
   const earthTexture = useMemo(() => {
     const canvas = createEarthTextureCanvas({
@@ -152,10 +177,12 @@ function EarthSceneContent({
     };
   }, [earthTexture]);
 
-  useFrame((_, delta) => {
-    if (!globeGroupRef.current) return;
-    if (autoRotate && isVisible && !reducedMotion) {
+  useFrame((state, delta) => {
+    if (globeGroupRef.current && autoRotate && isVisible && !reducedMotion) {
       globeGroupRef.current.rotation.y += delta * rotationSpeed;
+    }
+    if (satRef.current && autoRotate && isVisible && !reducedMotion) {
+      satRef.current.rotation.y = state.clock.getElapsedTime() * 0.45;
     }
   });
 
@@ -190,6 +217,27 @@ function EarthSceneContent({
         color="#fff6df"
       />
       <directionalLight position={[-4, -2, -4]} intensity={0.18} color="#2b4b75" />
+
+      {starPositions && (
+        <points>
+          <bufferGeometry>
+            <bufferAttribute
+              attach="attributes-position"
+              args={[starPositions, 3]}
+            />
+          </bufferGeometry>
+          <pointsMaterial color="#FFFFFF" size={0.075} sizeAttenuation transparent opacity={0.75} />
+        </points>
+      )}
+
+      {showOrbitingSatellite && (
+        <group ref={satRef} rotation={[0.35, 0, 0.25]}>
+          <mesh position={[1.82, 0, 0]}>
+            <sphereGeometry args={[0.048, 16, 16]} />
+            <meshBasicMaterial color="#FFD166" />
+          </mesh>
+        </group>
+      )}
 
       <group ref={globeGroupRef}>
         <mesh

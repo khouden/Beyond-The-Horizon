@@ -4,64 +4,52 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Canvas } from "@react-three/fiber";
 import { Line, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
+import { Pause, Play } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import { ScienceTooltip } from "@/components/ui/tooltip";
-import {
-  ExperimentLaboratory,
-  type LearningMode,
-} from "@/components/simulation/experiment-laboratory";
+import { PlaygroundShell } from "@/components/simulation/playground-shell";
 import {
   ExperimentShell,
   type ExperimentMathSection,
 } from "@/components/experiments/experiment-shell";
 import { EXPERIMENT_BY_SLUG } from "@/data/experiments";
 import { createEarthTextureCanvas } from "@/lib/geography/world-data";
-import { DEG_TO_RAD, MOON_ORBITAL_INCLINATION_DEG } from "@/lib/science/constants";
+import { DEG_TO_RAD } from "@/lib/science/constants";
 import { calculateLunarEclipseGeometry } from "@/lib/science/astronomy";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useWebGLSupport } from "@/hooks/use-webgl-support";
 
 export const LUNAR_ECLIPSE_MATH: ExperimentMathSection = {
   summary:
-    "Earth casts two concentric conical shadows away from the Sun: the dark central umbra (where direct sunlight is completely blocked) and the outer penumbra (where Earth blocks only part of the Sun).",
+    "Earth casts two cones of shadow away from the Sun: a soft outer penumbra and a dark central umbra. Because Earth is a sphere, its shadow on the Moon is always circular.",
   formulas: [
     {
-      label: "Moon Center Offset from Shadow Axis",
-      latex: "d_{\\text{axis}} = \\sqrt{(D_M \\sin\\phi)^2 + (D_M \\sin i \\cos\\phi)^2}",
+      label: "Moon Center Offset",
+      latex:
+        "d_{\\text{axis}} = \\sqrt{(D_M \\sin\\phi)^2 + (D_M \\sin i \\cos\\phi)^2}",
       description:
-        "Orbital angle φ past opposition and orbital inclination i determine whether the Moon intersects the shadow cones.",
+        "Determines whether the Moon crosses the penumbra, umbra, or misses above/below.",
     },
     {
-      label: "Circle Intersection Overlap",
+      label: "Shadow Overlap",
       latex: "f = \\frac{\\text{Area}(M \\cap U)}{\\pi r_M^2}",
-      description:
-        "Geometric area overlap between the lunar disk and Earth's circular umbral cross-section at Moon distance.",
+      description: "Fraction of the Moon covered by Earth's circular umbra.",
     },
   ],
   variables: [
-    { symbol: "φ", meaning: "Moon orbital angle from anti-solar axis", unit: "degrees" },
-    { symbol: "i", meaning: "Orbital inclination offset at full moon", unit: "degrees" },
-    { symbol: "r_U, r_P", meaning: "Umbra and penumbra radii at Moon", unit: "Earth radii" },
-    { symbol: "r_M", meaning: "Moon radius (~0.272 R_E)", unit: "Earth radii" },
+    { symbol: "φ", meaning: "Moon orbital angle", unit: "degrees" },
+    { symbol: "i", meaning: "Orbital tilt offset", unit: "degrees" },
+    { symbol: "f", meaning: "Umbra coverage", unit: "0 to 1" },
   ],
   assumptions: [
-    "Object sizes and orbital distances in the 3D view are exaggerated so the umbra and penumbra remain visible together.",
-    "The Moon's actual orbit is tilted by ~5.145° to the ecliptic, so eclipses occur only near orbital nodes.",
-    "The coppery red glow during totality is an illustrative representation of atmospheric Rayleigh scattering and refraction.",
+    "Sizes and distances in the 3D view are compressed so you can see the Sun, Earth, and Moon together.",
+    "The Moon's orbit is actually tilted ~5.1°, which is why eclipses don't happen every month.",
+    "Coppery red color during totality represents sunlight refracted through Earth's atmosphere (illustrative).",
   ],
   workedExample:
-    "When inclination offset i ≈ 0° (near an orbital node) and φ = 0°, the Moon passes straight through the ~0.72 R_E umbra (total eclipse). When i = 5.145°, the Moon passes well above the 1.15 R_E penumbra—no eclipse occurs.",
+    "When i = 0° and φ = 0°, the Moon passes straight into the center of Earth's circular umbra for a total eclipse.",
 };
-
-type CameraPreset = "overview" | "anti-solar" | "moon-focus";
-
-const ECLIPSE_PRESETS = [
-  { id: "none", label: "No Eclipse (5.1° tilt)", phaseDeg: 0, inclinationDeg: 5.145 },
-  { id: "penumbral", label: "Penumbral", phaseDeg: 0, inclinationDeg: 3.1 },
-  { id: "partial", label: "Partial", phaseDeg: 0, inclinationDeg: 2.1 },
-  { id: "total", label: "Total", phaseDeg: 0, inclinationDeg: 0 },
-];
 
 function Eclipse3DScene({
   phaseDeg,
@@ -69,17 +57,13 @@ function Eclipse3DScene({
   showUmbra,
   showPenumbra,
   showOrbit,
-  cameraPreset,
 }: {
   phaseDeg: number;
   inclinationDeg: number;
   showUmbra: boolean;
   showPenumbra: boolean;
   showOrbit: boolean;
-  cameraPreset: CameraPreset;
 }) {
-  const controlsRef = useRef<React.ComponentRef<typeof OrbitControls>>(null);
-
   const earthTexture = useMemo(() => {
     const canvas = createEarthTextureCanvas({ width: 1024, height: 512 });
     const tex = new THREE.CanvasTexture(canvas);
@@ -91,18 +75,14 @@ function Eclipse3DScene({
     return () => earthTexture.dispose();
   }, [earthTexture]);
 
-  // Moon position in scene units (Sun at [-18, 0, 0], Earth at [0, 0, 0], anti-solar along +X)
   const orbitR = 7.2;
   const phaseRad = phaseDeg * DEG_TO_RAD;
   const incRad = inclinationDeg * DEG_TO_RAD;
-  const moonPos = useMemo<[number, number, number]>(
-    () => [
-      orbitR * Math.cos(phaseRad),
-      orbitR * Math.sin(incRad) * Math.cos(phaseRad),
-      orbitR * Math.sin(phaseRad),
-    ],
-    [phaseRad, incRad]
-  );
+  const moonPos: [number, number, number] = [
+    orbitR * Math.cos(phaseRad),
+    orbitR * Math.sin(incRad) * Math.cos(phaseRad),
+    orbitR * Math.sin(phaseRad),
+  ];
 
   const orbitPts = useMemo(() => {
     const pts: [number, number, number][] = [];
@@ -117,79 +97,49 @@ function Eclipse3DScene({
     return pts;
   }, [incRad]);
 
-  const lastPresetRef = useRef<CameraPreset | null>(null);
-
-  useEffect(() => {
-    const ctrl = controlsRef.current;
-    if (!ctrl) return;
-    if (cameraPreset === "moon-focus") {
-      ctrl.object.position.set(
-        moonPos[0] + 1.2,
-        moonPos[1] + 1.2,
-        moonPos[2] + 3.2
-      );
-      ctrl.target.set(moonPos[0], moonPos[1], moonPos[2]);
-      ctrl.update();
-    } else if (lastPresetRef.current !== cameraPreset) {
-      if (cameraPreset === "overview") {
-        ctrl.object.position.set(2.5, 6.2, 13.5);
-        ctrl.target.set(3.2, 0, 0);
-      } else {
-        ctrl.object.position.set(-4.5, 1.4, 0.2);
-        ctrl.target.set(6.5, 0, 0);
-      }
-      ctrl.update();
-    }
-    lastPresetRef.current = cameraPreset;
-  }, [cameraPreset, moonPos]);
-
   const eclipse = calculateLunarEclipseGeometry(phaseDeg, inclinationDeg);
   const moonColor =
     eclipse.phase === "total"
-      ? "#B84A2E"
+      ? "#C85233"
       : eclipse.phase === "partial"
       ? "#A39B93"
       : eclipse.phase === "penumbral"
-      ? "#BDBBB6"
-      : "#E6E4DD";
+      ? "#C7C4BE"
+      : "#F3F0E6";
 
   return (
     <>
-      <ambientLight intensity={0.22} />
+      <ambientLight intensity={0.28} />
       <directionalLight position={[-18, 0, 0]} intensity={2.7} color="#FFF6DC" />
 
-      {/* Sun Indicator at left */}
-      <mesh position={[-13.5, 0, 0]}>
+      <mesh position={[-13, 0, 0]}>
         <sphereGeometry args={[1.45, 32, 24]} />
-        <meshBasicMaterial color="#E9B949" />
+        <meshBasicMaterial color="#FFD166" />
       </mesh>
 
-      {/* Earth at origin */}
       <mesh>
         <sphereGeometry args={[0.95, 48, 32]} />
         <meshStandardMaterial map={earthTexture} roughness={0.85} />
       </mesh>
 
-      {/* Umbra cone (tapers away from Earth along +X) */}
       {showUmbra && (
         <mesh position={[5.5, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
           <cylinderGeometry args={[0.95, 0.42, 11, 32, 1, true]} />
           <meshBasicMaterial
             color="#04080F"
             transparent
-            opacity={0.48}
+            opacity={0.5}
             side={THREE.DoubleSide}
             depthWrite={false}
           />
         </mesh>
       )}
 
-      {/* Penumbra cone (flares outward along +X) */}
       {showPenumbra && (
         <mesh position={[5.5, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
           <cylinderGeometry args={[0.95, 1.55, 11, 32, 1, true]} />
           <meshBasicMaterial
-            color="#64707B"
+            color="#64748B"
             transparent
             opacity={0.18}
             side={THREE.DoubleSide}
@@ -199,16 +149,15 @@ function Eclipse3DScene({
       )}
 
       {showOrbit && (
-        <Line points={orbitPts} color="#6ea8e5" lineWidth={1.2} transparent opacity={0.55} />
+        <Line points={orbitPts} color="#56B5E9" lineWidth={1.3} transparent opacity={0.55} />
       )}
 
-      {/* Moon */}
       <mesh position={moonPos}>
-        <sphereGeometry args={[0.27, 32, 24]} />
+        <sphereGeometry args={[0.3, 32, 24]} />
         <meshStandardMaterial color={moonColor} roughness={0.9} />
       </mesh>
 
-      <OrbitControls ref={controlsRef} enablePan={false} minDistance={2.5} maxDistance={22} />
+      <OrbitControls enablePan={false} minDistance={4} maxDistance={22} />
     </>
   );
 }
@@ -218,20 +167,16 @@ export function LunarEclipseLab() {
   const reducedMotion = useReducedMotion();
   const webglSupported = useWebGLSupport();
 
-  const [mode, setMode] = useState<LearningMode>("explore");
-  const [activeStepIndex, setActiveStepIndex] = useState(0);
-  const [phaseDeg, setPhaseDeg] = useState(-4.2);
+  const [phaseDeg, setPhaseDeg] = useState(-4.5);
   const [inclinationDeg, setInclinationDeg] = useState(0);
-  const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [showShapeTest, setShowShapeTest] = useState(false);
+  const [shapeTiltDeg, setShapeTiltDeg] = useState(60);
   const [showUmbra, setShowUmbra] = useState(true);
   const [showPenumbra, setShowPenumbra] = useState(true);
   const [showOrbit, setShowOrbit] = useState(true);
-  const [cameraPreset, setCameraPreset] = useState<CameraPreset>("overview");
-  const [showAnnotations, setShowAnnotations] = useState(true);
 
-  // Shape comparison tilt state (0 = face-on, 90 = edge-on)
-  const [shapeTiltDeg, setShapeTiltDeg] = useState(55);
+  const svgRef = useRef<SVGSVGElement | null>(null);
 
   useEffect(() => {
     if (!isPlaying || reducedMotion) return;
@@ -241,59 +186,35 @@ export function LunarEclipseLab() {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       setPhaseDeg((prev) => {
-        const next = prev + dt * 3.5 * playbackSpeed;
-        if (next >= 12) return -12;
+        const next = prev + dt * 3.2;
+        if (next >= 10) return -10;
         return next;
       });
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying, reducedMotion, playbackSpeed]);
-
-  const handleModeChange = (nextMode: LearningMode) => {
-    setMode(nextMode);
-    if (nextMode === "guided") {
-      setIsPlaying(false);
-      applyGuidedStep(0);
-    }
-  };
-
-  const applyGuidedStep = (idx: number) => {
-    setActiveStepIndex(idx);
-    setInclinationDeg(0);
-    if (idx === 0) setPhaseDeg(-9);
-    if (idx === 1) setPhaseDeg(-3.6);
-    if (idx === 2) setPhaseDeg(-2.2);
-    if (idx === 3) {
-      setPhaseDeg(0);
-      setShapeTiltDeg(65);
-    }
-  };
+  }, [isPlaying, reducedMotion]);
 
   const handleReset = useCallback(() => {
     setIsPlaying(false);
-    setMode("explore");
-    setActiveStepIndex(0);
-    setPhaseDeg(-4.2);
+    setPhaseDeg(-4.5);
     setInclinationDeg(0);
-    setPlaybackSpeed(1);
+    setShowShapeTest(false);
+    setShapeTiltDeg(60);
     setShowUmbra(true);
     setShowPenumbra(true);
     setShowOrbit(true);
-    setCameraPreset("overview");
-    setShapeTiltDeg(55);
-    setShowAnnotations(true);
   }, []);
 
   const geometry = calculateLunarEclipseGeometry(phaseDeg, inclinationDeg);
 
-  // 2D shadow cross-section coordinates
-  const crossW = 360;
-  const crossH = 220;
+  // Close-up Moon shadow geometry
+  const crossW = 320;
+  const crossH = 260;
   const crossCx = crossW / 2;
   const crossCy = crossH / 2;
-  const pxPerUnit = 68;
+  const pxPerUnit = 78;
   const phaseRad = phaseDeg * DEG_TO_RAD;
   const incRad = inclinationDeg * DEG_TO_RAD;
   const moonX = crossCx + 18 * Math.sin(phaseRad) * pxPerUnit;
@@ -302,176 +223,138 @@ export function LunarEclipseLab() {
   const umbraR = geometry.umbraRadiusAtMoonUnits * pxPerUnit;
   const penumbraR = geometry.penumbraRadiusAtMoonUnits * pxPerUnit;
 
-  // Sphere vs Disk projected shadow widths
-  const diskScaleY = Math.max(0.06, Math.cos(shapeTiltDeg * DEG_TO_RAD));
+  const phaseText =
+    geometry.phase === "total"
+      ? "Total Lunar Eclipse! Earth's air bends red sunlight onto the Moon."
+      : geometry.phase === "partial"
+      ? "Partial Eclipse! Look at Earth's curved circular shadow edge."
+      : geometry.phase === "penumbral"
+      ? "Penumbral Eclipse — a soft outer shadow!"
+      : "Full Moon — shining bright in sunlight!";
 
-  const measurements = [
-    {
-      label: "Eclipse Phase",
-      value: geometry.phase.toUpperCase(),
-      accent: "highlight" as const,
-    },
-    {
-      label: "Umbra Coverage",
-      value: `${(geometry.umbraCoverageFraction * 100).toFixed(1)}%`,
-      accent: "primary" as const,
-    },
-    {
-      label: "Penumbra Coverage",
-      value: `${(geometry.penumbraCoverageFraction * 100).toFixed(1)}%`,
-    },
-    {
-      label: "Orbital Angle φ",
-      value: `${phaseDeg.toFixed(1)}°`,
-    },
-    {
-      label: "Orbital Tilt Offset",
-      value: `${inclinationDeg.toFixed(2)}°`,
-      note: `Actual orbit tilt: ~${MOON_ORBITAL_INCLINATION_DEG}°`,
-    },
-    {
-      label: "Axis Separation",
-      value: `${geometry.moonOffsetFromShadowAxisUnits.toFixed(2)} R_E`,
-    },
-  ];
+  const diskScaleY = Math.max(0.06, Math.cos(shapeTiltDeg * DEG_TO_RAD));
 
   return (
     <ExperimentShell
       experiment={experiment}
-      activeStepIndex={mode === "guided" ? activeStepIndex : undefined}
-      onSelectGuidedStep={(idx) => {
-        setMode("guided");
-        applyGuidedStep(idx);
-      }}
       math={LUNAR_ECLIPSE_MATH}
       liveMathResult={
-        <p className="font-mono text-xs sm:text-sm text-foreground">
-          Phase: <strong>{geometry.phase}</strong> —{" "}
-          {(geometry.umbraCoverageFraction * 100).toFixed(1)}% umbral overlap at axis
-          separation {geometry.moonOffsetFromShadowAxisUnits.toFixed(2)} R_E.
+        <p>
+          Current phase: <strong>{geometry.phase}</strong> (
+          {(geometry.umbraCoverageFraction * 100).toFixed(0)}% inside umbra).
         </p>
       }
     >
-      <ExperimentLaboratory
-        instruction="Sweep the Moon through Earth's shadow or tilt its orbit, then rotate the sphere and disk below to compare their shadows."
-        mode={mode}
-        onModeChange={handleModeChange}
-        guidedSteps={experiment.guidedSteps}
-        activeStepIndex={activeStepIndex}
-        onStepChange={applyGuidedStep}
-        isPlaying={isPlaying}
-        onTogglePlay={() => setIsPlaying((p) => !p)}
-        onRestart={() => {
-          setPhaseDeg(-11);
-          setIsPlaying(true);
-        }}
+      <PlaygroundShell
+        slug={experiment.slug}
+        accentColor={experiment.accentColor}
+        pastelBg={experiment.pastelBg}
+        hintMessage={phaseText}
+        discovered={geometry.phase === "total"}
+        discoveryTitle={experiment.discoveryTitle}
+        discoverySummary={experiment.discoverySummary}
         onReset={handleReset}
-        showAnnotations={showAnnotations}
-        onToggleAnnotations={() => setShowAnnotations((s) => !s)}
-        measurements={measurements}
-        measurementColumns={3}
         darkCanvas
-        exaggerationNotice="3D object sizes & orbital distances are compressed for visibility; shadow overlap is computed geometrically."
-        legend={
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-space border border-border" />{" "}
-              Umbra (full shadow)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-muted/50" /> Penumbra (partial shadow)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#B84A2E]" /> Coppery red glow (illustrative atmospheric scattering)
-            </span>
-          </div>
+        exaggerationNotice="Sizes & distances compressed so Sun, Earth, and Moon fit together"
+        topOverlay={
+          <span className="font-display rounded-full bg-[#A78BFA] px-4 py-1 text-sm sm:text-base font-extrabold text-white shadow-sm capitalize">
+            {geometry.phase === "none" ? "Full Moon" : `${geometry.phase} Eclipse`}
+          </span>
         }
         visualization={
-          <div className="flex h-full w-full flex-col divide-y divide-white/10">
-            {/* Top: 3D Alignment Scene (or 2D Fallback) */}
-            <div className="relative h-[290px] w-full bg-space">
+          <div className="grid h-full w-full grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-white/10 bg-space">
+            {/* Left: 3D Sun-Earth-Moon Scene */}
+            <div className="lg:col-span-7 h-[280px] sm:h-[360px] lg:h-[440px]">
               {webglSupported ? (
-                <Canvas
-                  dpr={[1, 2]}
-                  camera={{ position: [2.5, 6.2, 13.5], fov: 40 }}
-                >
+                <Canvas dpr={[1, 2]} camera={{ position: [2.5, 6.2, 13.5], fov: 40 }}>
                   <Eclipse3DScene
                     phaseDeg={phaseDeg}
                     inclinationDeg={inclinationDeg}
                     showUmbra={showUmbra}
                     showPenumbra={showPenumbra}
                     showOrbit={showOrbit}
-                    cameraPreset={cameraPreset}
                   />
                 </Canvas>
               ) : (
-                <div className="flex h-full items-center justify-center p-4 text-xs font-mono text-white/75">
-                  3D scene unavailable (WebGL disabled). Use the synchronized 2D geometric cross-section below.
-                </div>
-              )}
-
-              {showAnnotations && (
-                <div className="pointer-events-none absolute bottom-2.5 left-3 flex flex-wrap gap-2 font-mono text-[10px] text-white/75">
-                  <span>← Sun (left)</span>
-                  <span>·</span>
-                  <span>Earth at center</span>
-                  <span>·</span>
-                  <span>Drag to orbit camera</span>
+                <div className="flex h-full items-center justify-center p-6 text-sm text-white/75">
+                  3D view paused (WebGL off). Watch the live Moon close-up!
                 </div>
               )}
             </div>
 
-            {/* Bottom Split: Synchronized 2D Shadow Cross-Section & Sphere vs Disk Test */}
-            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/10 bg-[#0C1726]">
-              {/* Synchronized Moon Shadow Close-Up */}
-              <div className="p-3">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-white/70 mb-1.5">
-                  Synchronized Shadow Cross-Section (Moon View)
-                </p>
-                <svg
-                  viewBox={`0 0 ${crossW} ${crossH}`}
-                  className="w-full max-h-[190px]"
-                  role="img"
-                  aria-label="2D cross-section of Earth's penumbra and umbra cones with the Moon passing through"
-                >
-                  <defs>
-                    <clipPath id="moon-disk-clip">
-                      <circle cx={moonX} cy={moonY} r={moonR} />
-                    </clipPath>
-                  </defs>
+            {/* Right: Big Moon Close-Up OR Sphere vs Disk Shadow Test */}
+            <div className="lg:col-span-5 flex flex-col items-center justify-center p-4 bg-[#0B1726]">
+              {showShapeTest ? (
+                <div className="w-full space-y-2 text-center">
+                  <p className="text-xs font-bold uppercase tracking-wider text-sunlight">
+                    Flashlight Test (Tilt = {shapeTiltDeg}°)
+                  </p>
+                  <svg
+                    viewBox="0 0 320 220"
+                    className="w-full max-h-[260px]"
+                    role="img"
+                    aria-label="Sphere shadow stays circular while flat disk shadow turns oval"
+                  >
+                    <text x={80} y={24} textAnchor="middle" fill="#FFF" fontSize="12" fontWeight="700">
+                      Sphere
+                    </text>
+                    <circle cx={80} cy={110} r={44} fill="#050A12" stroke="#65C995" strokeWidth={2.5} />
+                    <text x={80} y={185} textAnchor="middle" fill="#65C995" fontSize="11" fontWeight="700">
+                      Always a circle
+                    </text>
 
-                  {showPenumbra && (
-                    <circle
-                      cx={crossCx}
-                      cy={crossCy}
-                      r={penumbraR}
-                      fill="rgba(160, 174, 192, 0.14)"
-                      stroke="rgba(160, 174, 192, 0.4)"
-                      strokeDasharray="4 4"
+                    <text x={240} y={24} textAnchor="middle" fill="#FFF" fontSize="12" fontWeight="700">
+                      Flat Disk
+                    </text>
+                    <ellipse
+                      cx={240}
+                      cy={110}
+                      rx={44}
+                      ry={44 * diskScaleY}
+                      fill="#050A12"
+                      stroke="#FF9566"
+                      strokeWidth={2.5}
                     />
-                  )}
-                  {showUmbra && (
-                    <circle
-                      cx={crossCx}
-                      cy={crossCy}
-                      r={umbraR}
-                      fill="rgba(4, 8, 15, 0.72)"
-                      stroke="rgba(217, 119, 69, 0.55)"
-                      strokeWidth={1.2}
-                    />
-                  )}
+                    <text x={240} y={185} textAnchor="middle" fill="#FF9566" fontSize="11" fontWeight="700">
+                      {shapeTiltDeg < 15 ? "Circle face-on" : "Squishes when tilted"}
+                    </text>
+                  </svg>
+                  <Slider
+                    label="Tilt sphere and disk"
+                    accentColor="#FF9566"
+                    min={0}
+                    max={88}
+                    step={1}
+                    value={[shapeTiltDeg]}
+                    onValueChange={([v]) => setShapeTiltDeg(v)}
+                  />
+                </div>
+              ) : (
+                <div className="w-full text-center space-y-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-white/70">
+                    Moon Close-Up
+                  </p>
+                  <svg
+                    ref={svgRef}
+                    viewBox={`0 0 ${crossW} ${crossH}`}
+                    className="w-full max-h-[300px]"
+                    role="img"
+                    aria-label="Close-up view of the Moon moving through Earth's circular shadow"
+                  >
+                    <defs>
+                      <clipPath id="moon-close-clip">
+                        <circle cx={moonX} cy={moonY} r={moonR} />
+                      </clipPath>
+                    </defs>
 
-                  {/* Bright Moon */}
-                  <circle cx={moonX} cy={moonY} r={moonR} fill="#EAE7DC" />
-
-                  {/* Penumbral & Umbral shading clipped strictly to actual shadow circles */}
-                  <g clipPath="url(#moon-disk-clip)">
                     {showPenumbra && (
                       <circle
                         cx={crossCx}
                         cy={crossCy}
                         r={penumbraR}
-                        fill="rgba(10, 15, 25, 0.28)"
+                        fill="rgba(160, 174, 192, 0.14)"
+                        stroke="rgba(160, 174, 192, 0.35)"
+                        strokeDasharray="4 4"
                       />
                     )}
                     {showUmbra && (
@@ -479,149 +362,107 @@ export function LunarEclipseLab() {
                         cx={crossCx}
                         cy={crossCy}
                         r={umbraR}
-                        fill={
-                          geometry.phase === "total"
-                            ? "rgba(184, 74, 46, 0.88)"
-                            : "rgba(9, 14, 24, 0.88)"
-                        }
+                        fill="rgba(4, 8, 15, 0.72)"
+                        stroke="rgba(167, 139, 250, 0.6)"
+                        strokeWidth={1.5}
                       />
                     )}
-                  </g>
-                  <circle
-                    cx={moonX}
-                    cy={moonY}
-                    r={moonR}
-                    fill="none"
-                    stroke="rgba(255,255,255,0.4)"
-                  />
 
-                  {showAnnotations && (
-                    <>
-                      <text x={crossCx} y={crossCy - penumbraR - 6} textAnchor="middle" fill="#94A3B8" fontSize="9" fontFamily="var(--font-mono)">
-                        Penumbra
-                      </text>
-                      <text x={crossCx} y={crossCy - umbraR + 12} textAnchor="middle" fill="#D97745" fontSize="9" fontFamily="var(--font-mono)">
-                        Umbra
-                      </text>
-                    </>
-                  )}
-                </svg>
-              </div>
-
-              {/* Sphere vs Disk Silhouette Comparison */}
-              <div className="p-3">
-                <div className="flex items-center justify-between mb-1.5">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-white/70">
-                    Shape Test: Tilt = {shapeTiltDeg}°
-                  </p>
-                  <span className="font-mono text-[10px] text-sunlight">
-                    Sphere vs. Flat Disk
-                  </span>
+                    <circle cx={moonX} cy={moonY} r={moonR} fill="#F3F0E6" />
+                    <g clipPath="url(#moon-close-clip)">
+                      {showPenumbra && (
+                        <circle
+                          cx={crossCx}
+                          cy={crossCy}
+                          r={penumbraR}
+                          fill="rgba(10, 15, 25, 0.3)"
+                        />
+                      )}
+                      {showUmbra && (
+                        <circle
+                          cx={crossCx}
+                          cy={crossCy}
+                          r={umbraR}
+                          fill={
+                            geometry.phase === "total"
+                              ? "rgba(200, 82, 51, 0.88)"
+                              : "rgba(9, 14, 24, 0.9)"
+                          }
+                        />
+                      )}
+                    </g>
+                    <circle
+                      cx={moonX}
+                      cy={moonY}
+                      r={moonR}
+                      fill="none"
+                      stroke="rgba(255,255,255,0.45)"
+                      strokeWidth={1.5}
+                    />
+                  </svg>
                 </div>
-                <svg
-                  viewBox="0 0 360 190"
-                  className="w-full max-h-[190px]"
-                  role="img"
-                  aria-label="Comparison of shadows cast by a rotated sphere versus a tilted flat disk"
-                >
-                  {/* Left: Sphere */}
-                  <text x={90} y={20} textAnchor="middle" fill="#FFFFFF" fontSize="10" fontFamily="var(--font-mono)">
-                    Sphere Shadow
-                  </text>
-                  <circle cx={90} cy={95} r={42} fill="#050A12" stroke="#74A68C" strokeWidth={1.5} />
-                  <text x={90} y={162} textAnchor="middle" fill="#74A68C" fontSize="9.5" fontFamily="var(--font-mono)">
-                    Always Circular
-                  </text>
-
-                  {/* Right: Tilted Flat Disk */}
-                  <text x={270} y={20} textAnchor="middle" fill="#FFFFFF" fontSize="10" fontFamily="var(--font-mono)">
-                    Flat Disk Shadow
-                  </text>
-                  <ellipse
-                    cx={270}
-                    cy={95}
-                    rx={42}
-                    ry={42 * diskScaleY}
-                    fill="#050A12"
-                    stroke="#D97745"
-                    strokeWidth={1.5}
-                  />
-                  <text x={270} y={162} textAnchor="middle" fill="#D97745" fontSize="9.5" fontFamily="var(--font-mono)">
-                    {shapeTiltDeg < 12
-                      ? "Circular only face-on"
-                      : shapeTiltDeg > 78
-                      ? "Thin line edge-on"
-                      : "Elliptical when tilted"}
-                  </text>
-                </svg>
-              </div>
+              )}
             </div>
           </div>
         }
-        controls={
-          <>
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-foreground">
-                Eclipse Presets
-              </p>
-              <div className="grid grid-cols-2 gap-1.5">
-                {ECLIPSE_PRESETS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      setIsPlaying(false);
-                      setPhaseDeg(p.phaseDeg);
-                      setInclinationDeg(p.inclinationDeg);
-                    }}
-                    className="rounded border border-border bg-background px-2.5 py-1.5 text-left text-xs hover:border-primary cursor-pointer"
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
+        primaryControls={
+          <div className="space-y-3">
+            <div className="flex justify-between text-sm font-bold">
+              <label htmlFor="moon-phase-slider">Move the Moon</label>
+              <span className="text-primary">{phaseDeg.toFixed(1)}°</span>
             </div>
-
+            <Slider
+              id="moon-phase-slider"
+              label="Moon orbital position"
+              accentColor={experiment.accentColor}
+              min={-10}
+              max={10}
+              step={0.2}
+              value={[phaseDeg]}
+              onValueChange={([v]) => {
+                setIsPlaying(false);
+                setPhaseDeg(v);
+              }}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                onClick={() => setIsPlaying((p) => !p)}
+              >
+                {isPlaying ? (
+                  <>
+                    <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Pause</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Animate eclipse</span>
+                  </>
+                )}
+              </Button>
+              <Button
+                type="button"
+                variant={showShapeTest ? "default" : "secondary"}
+                size="sm"
+                onClick={() => setShowShapeTest((s) => !s)}
+              >
+                {showShapeTest ? "Back to Moon view" : "Sphere vs. Flat Disk test"}
+              </Button>
+            </div>
+          </div>
+        }
+        moreOptions={
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs font-semibold">
             <div className="space-y-1">
-              <div className="flex justify-between text-xs">
-                <label htmlFor="moon-phase-slider">Moon Orbital Position φ</label>
-                <span className="font-mono text-muted">
-                  {phaseDeg.toFixed(1)}°
-                </span>
+              <div className="flex justify-between">
+                <span>Orbital tilt (5.1° real)</span>
+                <span>{inclinationDeg.toFixed(1)}°</span>
               </div>
               <Slider
-                id="moon-phase-slider"
-                label="Moon orbital angle"
-                min={-12}
-                max={12}
-                step={0.2}
-                value={[phaseDeg]}
-                onValueChange={([v]) => {
-                  setIsPlaying(false);
-                  setPhaseDeg(v);
-                }}
-              />
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex justify-between text-xs">
-                <label
-                  htmlFor="moon-tilt-slider"
-                  className="flex items-center gap-1"
-                >
-                  Orbital Tilt Offset
-                  <ScienceTooltip
-                    term="Orbital inclination"
-                    explanation="Because the Moon's orbit is tilted ~5.145° to Earth's orbital plane, most full moons pass above or below Earth's shadow."
-                  />
-                </label>
-                <span className="font-mono text-muted">
-                  {inclinationDeg.toFixed(2)}°
-                </span>
-              </div>
-              <Slider
-                id="moon-tilt-slider"
-                label="Orbital inclination offset"
+                label="Orbital tilt offset"
                 min={-5.15}
                 max={5.15}
                 step={0.1}
@@ -629,82 +470,19 @@ export function LunarEclipseLab() {
                 onValueChange={([v]) => setInclinationDeg(v)}
               />
             </div>
-
-            <div className="space-y-1">
-              <div className="flex justify-between text-xs">
-                <label htmlFor="shape-tilt-slider">Sphere vs. Disk Tilt</label>
-                <span className="font-mono text-muted">{shapeTiltDeg}°</span>
-              </div>
-              <Slider
-                id="shape-tilt-slider"
-                label="Sphere and disk orientation tilt"
-                min={0}
-                max={88}
-                step={1}
-                value={[shapeTiltDeg]}
-                onValueChange={([v]) => setShapeTiltDeg(v)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-foreground">
-                3D Camera View
-              </p>
-              <div className="grid grid-cols-3 gap-1">
-                {(
-                  [
-                    ["overview", "Orbit"],
-                    ["anti-solar", "Shadow"],
-                    ["moon-focus", "Moon"],
-                  ] as [CameraPreset, string][]
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setCameraPreset(id)}
-                    className={`rounded border px-2 py-1.5 text-xs cursor-pointer ${
-                      cameraPreset === id
-                        ? "border-primary bg-[#EFF4FD] text-primary font-semibold"
-                        : "border-border bg-background text-foreground"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-2.5 border-t border-border pt-3 text-xs">
-              <div className="flex justify-between items-center">
-                <label htmlFor="eclipse-speed">Playback Speed</label>
-                <span className="font-mono text-muted">{playbackSpeed}×</span>
-              </div>
-              <Slider
-                id="eclipse-speed"
-                label="Playback speed"
-                min={0.5}
-                max={3}
-                step={0.5}
-                value={[playbackSpeed]}
-                onValueChange={([v]) => setPlaybackSpeed(v)}
-              />
-              <label className="flex items-center justify-between gap-2 cursor-pointer">
-                <span>Show umbra cone</span>
-                <Switch checked={showUmbra} onCheckedChange={setShowUmbra} />
-              </label>
-              <label className="flex items-center justify-between gap-2 cursor-pointer">
-                <span>Show penumbra cone</span>
-                <Switch
-                  checked={showPenumbra}
-                  onCheckedChange={setShowPenumbra}
-                />
-              </label>
-              <label className="flex items-center justify-between gap-2 cursor-pointer">
-                <span>Show orbital path</span>
-                <Switch checked={showOrbit} onCheckedChange={setShowOrbit} />
-              </label>
-            </div>
-          </>
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span>Show dark umbra</span>
+              <Switch checked={showUmbra} onCheckedChange={setShowUmbra} />
+            </label>
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span>Show outer penumbra</span>
+              <Switch checked={showPenumbra} onCheckedChange={setShowPenumbra} />
+            </label>
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span>Show Moon orbit ring</span>
+              <Switch checked={showOrbit} onCheckedChange={setShowOrbit} />
+            </label>
+          </div>
         }
       />
     </ExperimentShell>

@@ -1,23 +1,17 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, Pause, Plane } from "lucide-react";
 import {
   geoAzimuthalEquidistant,
   geoEquirectangular,
-  geoGraticule10,
   geoMercator,
   geoOrthographic,
   geoPath,
 } from "d3-geo";
 import { Button } from "@/components/ui/button";
-import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import { ScienceTooltip } from "@/components/ui/tooltip";
-import {
-  ExperimentLaboratory,
-  type LearningMode,
-} from "@/components/simulation/experiment-laboratory";
+import { PlaygroundShell } from "@/components/simulation/playground-shell";
 import {
   ExperimentShell,
   type ExperimentMathSection,
@@ -31,9 +25,8 @@ import {
   calculateGreatCircleDistance,
   calculateRhumbLine,
   interpolateGreatCirclePath,
-  type GeoPoint,
 } from "@/lib/science/geodesy";
-import { formatCoordinates, formatLengthSI } from "@/lib/science/units";
+import { formatLengthSI } from "@/lib/science/units";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
 type MapProjectionType =
@@ -44,72 +37,61 @@ type MapProjectionType =
 
 export const FLIGHT_ROUTES_MATH: ExperimentMathSection = {
   summary:
-    "The shortest path between two points on a sphere lies along a great circle—the intersection of the sphere with a plane through Earth's center. Flat maps bend great circles into curves because flattening a sphere introduces distortion.",
+    "The shortest route between two cities on a globe follows a great circle. When you flatten a round globe onto paper, those straight globe routes appear curved.",
   formulas: [
     {
-      label: "Haversine Great-Circle Distance",
-      latex: "a = \\sin^2\\!\\left(\\frac{\\Delta\\phi}{2}\\right) + \\cos\\phi_1\\cos\\phi_2\\sin^2\\!\\left(\\frac{\\Delta\\lambda}{2}\\right), \\quad d = 2R\\,\\text{atan2}(\\sqrt{a}, \\sqrt{1-a})",
-      description:
-        "Computes spherical surface distance robustly across short spans, antimeridian crossings, and near-antipodal endpoints.",
+      label: "Great-Circle Distance (Haversine)",
+      latex:
+        "a = \\sin^2\\!\\left(\\frac{\\Delta\\phi}{2}\\right) + \\cos\\phi_1\\cos\\phi_2\\sin^2\\!\\left(\\frac{\\Delta\\lambda}{2}\\right), \\quad d = 2R\\,\\text{atan2}(\\sqrt{a}, \\sqrt{1-a})",
+      description: "Computes exact shortest surface distance on a sphere.",
     },
     {
-      label: "Calibrated Azimuthal Flat-Disk Distance",
-      latex: "r_i = R\\!\\left(\\frac{\\pi}{2} - \\phi_i\\right), \\quad d_{\\text{disk}} = \\sqrt{r_1^2 + r_2^2 - 2r_1 r_2 \\cos(\\Delta\\lambda)}",
+      label: "North-Pole Flat-Disk Distance",
+      latex:
+        "r_i = R\\!\\left(\\frac{\\pi}{2} - \\phi_i\\right), \\quad d_{\\text{disk}} = \\sqrt{r_1^2 + r_2^2 - 2r_1 r_2 \\cos(\\Delta\\lambda)}",
       description:
-        "Euclidean chord distance on a North-Pole-centered azimuthal equidistant flat disk calibrated to true meridional scale.",
+        "Over-predicts southern routes like Sydney–Santiago by more than double.",
     },
   ],
   variables: [
-    { symbol: "φ₁, φ₂", meaning: "Departure and destination latitudes", unit: "radians" },
-    { symbol: "λ₁, λ₂", meaning: "Departure and destination longitudes", unit: "radians" },
-    { symbol: "d", meaning: "Spherical great-circle surface distance", unit: "km" },
-    { symbol: "d_disk", meaning: "Flat-disk hypothesis distance", unit: "km" },
+    { symbol: "φ, λ", meaning: "Latitude & longitude", unit: "radians" },
+    { symbol: "d", meaning: "Great-circle distance", unit: "km" },
   ],
   assumptions: [
-    "Great-circle calculations use spherical mean radius R = 6,371 km (within ~0.5% of WGS84 ellipsoidal geodesics).",
-    "Route examples illustrate geographical geometry, not active airline schedules or air-traffic corridors.",
-    "Illustrative flight durations assume a constant 880 km/h cruise speed with zero wind or climb/descent overhead.",
+    "Uses spherical mean radius R = 6,371 km (within ~0.5% of WGS84).",
+    "Routes illustrate geometry, not active airline schedules.",
   ],
   workedExample:
-    "Between Sydney (−33.87°, 151.21°) and Santiago (−33.45°, −70.67°), spherical great-circle distance is ~11,351 km. On a North-Pole-centered flat-disk model calibrated to north–south distances, the straight planar distance exceeds 26,000 km.",
+    "Sydney → Santiago spans ~11,351 km on the globe, vs. over 26,000 km on a calibrated North-Pole flat-disk map.",
 };
 
-const ROUTE_PRESETS = [
-  { id: "syd-scl", label: "Sydney → Santiago", from: "sydney", to: "santiago" },
-  { id: "jnb-per", label: "Johannesburg → Perth", from: "johannesburg", to: "perth" },
-  { id: "nyc-tyo", label: "New York → Tokyo", from: "new-york", to: "tokyo" },
-  { id: "lon-lax", label: "London → Los Angeles", from: "london", to: "los-angeles" },
-  { id: "aga-dxb", label: "Agadir → Dubai", from: "agadir", to: "dubai" },
-  { id: "bue-cpt", label: "Buenos Aires → Cape Town", from: "buenos-aires", to: "cape-town" },
+const QUICK_ROUTES = [
+  { label: "Sydney → Santiago", from: "sydney", to: "santiago" },
+  { label: "New York → Tokyo", from: "new-york", to: "tokyo" },
+  { label: "London → Los Angeles", from: "london", to: "los-angeles" },
 ];
 
 export function FlightRoutesLab() {
   const experiment = EXPERIMENT_BY_SLUG["flight-routes"];
   const reducedMotion = useReducedMotion();
 
-  const [mode, setMode] = useState<LearningMode>("explore");
-  const [activeStepIndex, setActiveStepIndex] = useState(0);
-
-  const [fromPoint, setFromPoint] = useState<{ label: string; lat: number; lon: number }>({
+  const [fromPoint, setFromPoint] = useState({
     label: "Sydney",
     lat: CITY_BY_ID["sydney"].lat,
     lon: CITY_BY_ID["sydney"].lon,
   });
-  const [toPoint, setToPoint] = useState<{ label: string; lat: number; lon: number }>({
+  const [toPoint, setToPoint] = useState({
     label: "Santiago",
     lat: CITY_BY_ID["santiago"].lat,
     lon: CITY_BY_ID["santiago"].lon,
   });
-  const [clickTarget, setClickTarget] = useState<"from" | "to">("to");
   const [projectionType, setProjectionType] =
     useState<MapProjectionType>("mercator");
-  const [progress, setProgress] = useState(0.35);
-  const [isPlaying, setIsPlaying] = useState(true);
-  const [showGreatCircle, setShowGreatCircle] = useState(true);
-  const [showRhumbLine, setShowRhumbLine] = useState(true);
-  const [compareFlatDisk, setCompareFlatDisk] = useState(true);
-  const [cruiseSpeedKmh, setCruiseSpeedKmh] = useState(880);
-  const [showAnnotations, setShowAnnotations] = useState(true);
+  const [progress, setProgress] = useState(0.4);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [hasFlown, setHasFlown] = useState(false);
+  const [showRhumbLine, setShowRhumbLine] = useState(false);
+  const [compareFlatDisk, setCompareFlatDisk] = useState(false);
 
   useEffect(() => {
     if (!isPlaying || reducedMotion) return;
@@ -118,7 +100,15 @@ export function FlightRoutesLab() {
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      setProgress((prev) => (prev + dt * 0.14) % 1);
+      setProgress((prev) => {
+        const next = prev + dt * 0.25;
+        if (next >= 1) {
+          setIsPlaying(false);
+          setHasFlown(true);
+          return 1;
+        }
+        return next;
+      });
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -132,45 +122,27 @@ export function FlightRoutesLab() {
     setFromPoint({ label: f.name, lat: f.lat, lon: f.lon });
     setToPoint({ label: t.name, lat: t.lat, lon: t.lon });
     setProgress(0);
-  };
-
-  const handleModeChange = (nextMode: LearningMode) => {
-    setMode(nextMode);
-    if (nextMode === "guided") {
-      setIsPlaying(false);
-      applyGuidedStep(0);
-    }
-  };
-
-  const applyGuidedStep = (idx: number) => {
-    setActiveStepIndex(idx);
-    if (idx === 0) {
-      selectPreset("london", "los-angeles");
-      setProjectionType("mercator");
-      setShowRhumbLine(true);
-    } else if (idx === 1) {
-      selectPreset("new-york", "tokyo");
-      setProjectionType("mercator");
-    } else if (idx === 2) {
-      selectPreset("sydney", "santiago");
-      setProjectionType("azimuthal");
-      setCompareFlatDisk(true);
-    } else {
-      setProjectionType("orthographic");
-    }
+    setIsPlaying(!reducedMotion);
+    if (reducedMotion) setHasFlown(true);
   };
 
   const handleReset = useCallback(() => {
-    setIsPlaying(true);
-    setMode("explore");
-    setActiveStepIndex(0);
-    selectPreset("sydney", "santiago");
+    setIsPlaying(false);
+    setHasFlown(false);
+    setFromPoint({
+      label: "Sydney",
+      lat: CITY_BY_ID["sydney"].lat,
+      lon: CITY_BY_ID["sydney"].lon,
+    });
+    setToPoint({
+      label: "Santiago",
+      lat: CITY_BY_ID["santiago"].lat,
+      lon: CITY_BY_ID["santiago"].lon,
+    });
     setProjectionType("mercator");
-    setShowGreatCircle(true);
-    setShowRhumbLine(true);
-    setCompareFlatDisk(true);
-    setCruiseSpeedKmh(880);
-    setShowAnnotations(true);
+    setProgress(0.4);
+    setShowRhumbLine(false);
+    setCompareFlatDisk(false);
   }, []);
 
   const gcResult = calculateGreatCircleDistance(
@@ -200,352 +172,191 @@ export function FlightRoutesLab() {
       ),
     [fromPoint, toPoint]
   );
-  const flatDiskDistanceM = calculateFlatDiskDistance(
+  const flatDiskM = calculateFlatDiskDistance(
     fromPoint.lat,
     fromPoint.lon,
     toPoint.lat,
     toPoint.lon
   );
 
-  // Current animated airplane coordinates along the great-circle path
   const planeIdx = Math.min(
     gcPath.length - 1,
     Math.max(0, Math.floor(progress * (gcPath.length - 1)))
   );
-  const planePoint: GeoPoint = gcPath[planeIdx] ?? fromPoint;
+  const planePoint = gcPath[planeIdx] ?? fromPoint;
 
-  // Build 2D D3 map projection
   const mapView = useMemo(() => {
-    const w = 620;
-    const h = 320;
+    const w = 560;
+    const h = 300;
     const land = getLandGeoJson();
     const proj =
       projectionType === "mercator"
-        ? geoMercator()
-            .scale(92)
-            .translate([w / 2, h / 2 + 28])
+        ? geoMercator().scale(84).translate([w / 2, h / 2 + 24])
         : projectionType === "equirectangular"
-        ? geoEquirectangular()
-            .scale(98)
-            .translate([w / 2, h / 2])
+        ? geoEquirectangular().scale(88).translate([w / 2, h / 2])
         : projectionType === "azimuthal"
         ? geoAzimuthalEquidistant()
             .rotate([0, -90])
-            .scale(48)
+            .scale(44)
             .translate([w / 2, h / 2])
         : geoOrthographic()
             .rotate([
               -(fromPoint.lon + toPoint.lon) / 2,
               -(fromPoint.lat + toPoint.lat) / 2,
             ])
-            .scale(142)
+            .scale(130)
             .translate([w / 2, h / 2])
             .clipAngle(90);
 
     const path = geoPath(proj);
-    const gcGeoPath =
-      path({
-        type: "LineString",
-        coordinates: gcPath.map((pt) => [pt.lon, pt.lat]),
-      }) ?? "";
-    const rhumbGeoPath =
-      path({
-        type: "LineString",
-        coordinates: rhumbResult.points.map((pt) => [pt.lon, pt.lat]),
-      }) ?? "";
-
-    const pFrom = proj([fromPoint.lon, fromPoint.lat]);
-    const pTo = proj([toPoint.lon, toPoint.lat]);
-    const pPlane = proj([planePoint.lon, planePoint.lat]);
-
     return {
       w,
       h,
-      proj,
       spherePath: path({ type: "Sphere" }) ?? "",
       landPath: path(land) ?? "",
-      graticulePath: path(geoGraticule10()) ?? "",
-      gcGeoPath,
-      rhumbGeoPath,
-      pFrom,
-      pTo,
-      pPlane,
+      gcGeoPath:
+        path({
+          type: "LineString",
+          coordinates: gcPath.map((pt) => [pt.lon, pt.lat]),
+        }) ?? "",
+      rhumbGeoPath:
+        path({
+          type: "LineString",
+          coordinates: rhumbResult.points.map((pt) => [pt.lon, pt.lat]),
+        }) ?? "",
+      pFrom: proj([fromPoint.lon, fromPoint.lat]),
+      pTo: proj([toPoint.lon, toPoint.lat]),
+      pPlane: proj([planePoint.lon, planePoint.lat]),
     };
   }, [projectionType, gcPath, rhumbResult, fromPoint, toPoint, planePoint]);
-
-  const handleMapClick = (e: React.MouseEvent<SVGSVGElement>) => {
-    const svg = e.currentTarget;
-    const rect = svg.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * mapView.w;
-    const y = ((e.clientY - rect.top) / rect.height) * mapView.h;
-    const inv = mapView.proj.invert?.([x, y]);
-    if (!inv || !Number.isFinite(inv[0]) || !Number.isFinite(inv[1])) return;
-    const [lon, lat] = inv;
-    if (lat < -89 || lat > 89) return;
-    const label = `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? "N" : "S"} ${Math.abs(lon).toFixed(1)}°${lon >= 0 ? "E" : "W"}`;
-    if (clickTarget === "from") {
-      setFromPoint({ label, lat, lon });
-    } else {
-      setToPoint({ label, lat, lon });
-    }
-  };
-
-  const illustrativeHours = gcResult.distanceM / 1000 / cruiseSpeedKmh;
-
-  const measurements = [
-    {
-      label: "Great-Circle Distance",
-      value: formatLengthSI(gcResult.distanceM, 0),
-      accent: "primary" as const,
-      note: gcResult.isAntipodal
-        ? "Antipodal: infinite equal routes"
-        : `Angular sep: ${gcResult.angularSeparationDeg.toFixed(1)}°`,
-    },
-    {
-      label: "Rhumb Line Distance",
-      value: formatLengthSI(rhumbResult.distanceM, 0),
-      note: `Constant bearing: ${rhumbResult.bearingDeg.toFixed(0)}°`,
-    },
-    {
-      label: "N-Pole Flat-Disk Hypothesis",
-      value: compareFlatDisk
-        ? formatLengthSI(flatDiskDistanceM, 0)
-        : "Comparison off",
-      accent: "highlight" as const,
-      note: compareFlatDisk
-        ? `${((flatDiskDistanceM / Math.max(1, gcResult.distanceM)) * 100 - 100).toFixed(0)}% vs. globe`
-        : undefined,
-    },
-    {
-      label: "Departure",
-      value: fromPoint.label,
-      note: formatCoordinates(fromPoint.lat, fromPoint.lon, 1),
-    },
-    {
-      label: "Destination",
-      value: toPoint.label,
-      note: formatCoordinates(toPoint.lat, toPoint.lon, 1),
-    },
-    {
-      label: "Illustrative Travel Time",
-      value: `~${illustrativeHours.toFixed(1)} h`,
-      note: `At ${cruiseSpeedKmh} km/h (not a schedule)`,
-    },
-  ];
 
   return (
     <ExperimentShell
       experiment={experiment}
-      activeStepIndex={mode === "guided" ? activeStepIndex : undefined}
-      onSelectGuidedStep={(idx) => {
-        setMode("guided");
-        applyGuidedStep(idx);
-      }}
       math={FLIGHT_ROUTES_MATH}
       liveMathResult={
-        <p className="font-mono text-xs sm:text-sm text-foreground">
-          {fromPoint.label} → {toPoint.label}: Globe great-circle ={" "}
-          <strong>{formatLengthSI(gcResult.distanceM, 0)}</strong> vs. Rhumb line
-          = {formatLengthSI(rhumbResult.distanceM, 0)} vs. Flat-disk hypothesis ={" "}
-          <strong>{formatLengthSI(flatDiskDistanceM, 0)}</strong>.
+        <p>
+          {fromPoint.label} → {toPoint.label}:{" "}
+          <strong>{formatLengthSI(gcResult.distanceM, 0)}</strong> on the globe
+          {compareFlatDisk
+            ? ` (vs. ${formatLengthSI(flatDiskM, 0)} on a North-Pole flat-disk map)`
+            : ""}
+          .
         </p>
       }
     >
-      <ExperimentLaboratory
-        instruction="Select a route preset or click on the 2D map or 3D globe to place points, then switch map projections to compare distortion."
-        mode={mode}
-        onModeChange={handleModeChange}
-        guidedSteps={experiment.guidedSteps}
-        activeStepIndex={activeStepIndex}
-        onStepChange={applyGuidedStep}
-        isPlaying={isPlaying}
-        onTogglePlay={() => setIsPlaying((p) => !p)}
-        onRestart={() => {
-          setProgress(0);
-          setIsPlaying(true);
-        }}
+      <PlaygroundShell
+        slug={experiment.slug}
+        accentColor={experiment.accentColor}
+        pastelBg={experiment.pastelBg}
+        hintMessage="Pick any two cities and tap Fly! Watch the curved path on the flat map match the straight arc on the globe."
+        discovered={hasFlown}
+        discoveryTitle={experiment.discoveryTitle}
+        discoverySummary={experiment.discoverySummary}
         onReset={handleReset}
-        showAnnotations={showAnnotations}
-        onToggleAnnotations={() => setShowAnnotations((s) => !s)}
-        measurements={measurements}
-        measurementColumns={3}
         darkCanvas
-        legend={
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-0.5 w-4 bg-highlight" /> Great circle (shortest on sphere)
+        topOverlay={
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-display rounded-full bg-[#65C995] px-4 py-1 text-base sm:text-xl font-extrabold text-foreground shadow-sm">
+              {formatLengthSI(gcResult.distanceM, 0)}
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-0.5 w-4 border-t-2 border-dashed border-sunlight" /> Rhumb line (constant compass bearing)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-sunlight" /> Animated route marker
-            </span>
+            {compareFlatDisk && (
+              <span className="rounded-full bg-[#FF9566] px-3 py-1 text-xs font-bold text-white">
+                Flat-disk guess: {formatLengthSI(flatDiskM, 0)}
+              </span>
+            )}
           </div>
         }
         visualization={
-          <div className="grid h-full w-full grid-cols-1 xl:grid-cols-2 divide-y xl:divide-y-0 xl:divide-x divide-white/10">
-            {/* Synchronized 3D Globe */}
-            <div className="relative min-h-[290px]">
-              <span className="pointer-events-none absolute top-2.5 left-3 z-10 rounded bg-[#09131F]/80 px-2 py-0.5 font-mono text-[10px] text-white/80">
-                1. Interactive 3D Globe
-              </span>
+          <div className="grid h-full w-full grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-white/10 bg-space">
+            {/* 3D Globe */}
+            <div className="h-[270px] sm:h-[360px] lg:h-[430px]">
               <EarthGlobe3D
                 ambientIntensity={0.68}
-                showEquator
-                showGraticule
+                showGraticule={false}
                 pins={[
-                  {
-                    id: "from",
-                    label: fromPoint.label,
-                    lat: fromPoint.lat,
-                    lon: fromPoint.lon,
-                    color: "#74A68C",
-                  },
-                  {
-                    id: "to",
-                    label: toPoint.label,
-                    lat: toPoint.lat,
-                    lon: toPoint.lon,
-                    color: "#D97745",
-                  },
+                  { id: "from", label: fromPoint.label, lat: fromPoint.lat, lon: fromPoint.lon, color: "#65C995" },
+                  { id: "to", label: toPoint.label, lat: toPoint.lat, lon: toPoint.lon, color: "#FF9566" },
                 ]}
-                arcPoints={showGreatCircle ? gcPath : []}
+                arcPoints={gcPath}
                 animatedMarker={planePoint}
                 fallbackCenterLat={(fromPoint.lat + toPoint.lat) / 2}
                 fallbackCenterLon={(fromPoint.lon + toPoint.lon) / 2}
                 onSelectLatLon={(lat, lon) => {
-                  const label = `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? "N" : "S"}`;
-                  if (clickTarget === "from") setFromPoint({ label, lat, lon });
-                  else setToPoint({ label, lat, lon });
+                  setToPoint({
+                    label: `${Math.abs(lat).toFixed(0)}°${lat >= 0 ? "N" : "S"}`,
+                    lat,
+                    lon,
+                  });
                 }}
               />
             </div>
 
-            {/* Synchronized 2D Projected Map */}
-            <div className="relative flex flex-col items-center justify-center bg-[#0B1726] p-3">
-              <div className="flex w-full items-center justify-between mb-1.5">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-white/75">
-                  2. 2D Projection ({projectionType})
-                </span>
-                <span className="font-mono text-[10px] text-sunlight">
-                  Click map to set {clickTarget === "from" ? "Departure" : "Destination"}
-                </span>
-              </div>
+            {/* 2D Flat Map */}
+            <div className="flex flex-col items-center justify-center p-4 bg-[#0B1726]">
+              <p className="text-xs font-bold uppercase tracking-wider text-white/70 mb-2">
+                Flat Map ({projectionType})
+              </p>
               <svg
                 viewBox={`0 0 ${mapView.w} ${mapView.h}`}
-                onClick={handleMapClick}
-                className="w-full max-h-[340px] cursor-crosshair rounded border border-white/10"
+                className="w-full max-h-[320px] rounded-2xl"
                 role="img"
-                aria-label={`2D ${projectionType} map showing route between ${fromPoint.label} and ${toPoint.label}`}
+                aria-label="2D world map showing curved flight route"
               >
-                <path d={mapView.spherePath} fill="#1E4F88" />
-                <path
-                  d={mapView.graticulePath}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.14)"
-                  strokeWidth={0.6}
-                />
-                <path
-                  d={mapView.landPath}
-                  fill="#74A68C"
-                  stroke="#55856B"
-                  strokeWidth={0.6}
-                />
-
+                <path d={mapView.spherePath} fill="#3678B5" />
+                <path d={mapView.landPath} fill="#65C995" />
                 {showRhumbLine && mapView.rhumbGeoPath && (
                   <path
                     d={mapView.rhumbGeoPath}
                     fill="none"
-                    stroke="#E9B949"
-                    strokeWidth={1.6}
-                    strokeDasharray="5 4"
+                    stroke="#FFD166"
+                    strokeWidth={2}
+                    strokeDasharray="6 4"
                   />
                 )}
-                {showGreatCircle && mapView.gcGeoPath && (
+                {mapView.gcGeoPath && (
                   <path
                     d={mapView.gcGeoPath}
                     fill="none"
-                    stroke="#D97745"
-                    strokeWidth={2.4}
+                    stroke="#FF9566"
+                    strokeWidth={3}
+                    strokeLinecap="round"
                   />
                 )}
-
                 {mapView.pFrom && (
-                  <g transform={`translate(${mapView.pFrom[0]}, ${mapView.pFrom[1]})`}>
-                    <circle r={5} fill="#74A68C" stroke="#FFFFFF" strokeWidth={1.5} />
-                    {showAnnotations && (
-                      <text x={7} y={-6} fill="#FFFFFF" fontSize="9.5" fontFamily="var(--font-mono)">
-                        {fromPoint.label}
-                      </text>
-                    )}
-                  </g>
+                  <circle cx={mapView.pFrom[0]} cy={mapView.pFrom[1]} r={5.5} fill="#65C995" stroke="#FFF" strokeWidth={2} />
                 )}
-
                 {mapView.pTo && (
-                  <g transform={`translate(${mapView.pTo[0]}, ${mapView.pTo[1]})`}>
-                    <circle r={5} fill="#D97745" stroke="#FFFFFF" strokeWidth={1.5} />
-                    {showAnnotations && (
-                      <text x={7} y={11} fill="#FFFFFF" fontSize="9.5" fontFamily="var(--font-mono)">
-                        {toPoint.label}
-                      </text>
-                    )}
-                  </g>
+                  <circle cx={mapView.pTo[0]} cy={mapView.pTo[1]} r={5.5} fill="#FF9566" stroke="#FFF" strokeWidth={2} />
                 )}
-
                 {mapView.pPlane && (
                   <circle
                     cx={mapView.pPlane[0]}
                     cy={mapView.pPlane[1]}
-                    r={4.5}
-                    fill="#E9B949"
-                    stroke="#09131F"
-                    strokeWidth={1.2}
+                    r={6.5}
+                    fill="#FFD166"
+                    stroke="#202B3C"
+                    strokeWidth={2}
                   />
                 )}
               </svg>
-              <p className="mt-2 text-[11px] text-white/65 leading-snug">
-                {projectionType === "azimuthal"
-                  ? "Azimuthal Equidistant (North-Pole centered): notice how southern continents stretch into wide rings—a flat-disk model of this projection mispredicts southern distances."
-                  : "Notice how a flat projection distorts curved great circles compared with the 3D sphere on the left."}
-              </p>
             </div>
           </div>
         }
-        controls={
-          <>
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-foreground">
-                Route Presets
-              </p>
-              <div className="grid grid-cols-1 gap-1">
-                {ROUTE_PRESETS.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => selectPreset(r.from, r.to)}
-                    className="rounded border border-border bg-background px-2.5 py-1.5 text-left text-xs hover:border-primary cursor-pointer"
-                  >
-                    {r.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 border-t border-border pt-3 text-xs">
-              <label className="space-y-1">
-                <span className="font-medium block">From City</span>
+        primaryControls={
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="text-xs font-bold text-muted">
+                From
                 <select
-                  value={
-                    CITIES.find((c) => c.name === fromPoint.label)?.id ?? ""
-                  }
+                  aria-label="Starting city"
+                  value={CITIES.find((c) => c.name === fromPoint.label)?.id ?? ""}
                   onChange={(e) => {
                     const c = CITY_BY_ID[e.target.value];
                     if (c) setFromPoint({ label: c.name, lat: c.lat, lon: c.lon });
                   }}
-                  className="w-full rounded border border-border bg-background px-2 py-1.5"
+                  className="ml-2 rounded-full border border-border bg-background px-3.5 py-2 text-sm font-bold text-foreground"
                 >
-                  <option value="">Custom</option>
                   {CITIES.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -554,17 +365,31 @@ export function FlightRoutesLab() {
                 </select>
               </label>
 
-              <label className="space-y-1">
-                <span className="font-medium block">To City</span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="icon"
+                aria-label="Swap cities"
+                onClick={() => {
+                  const prev = fromPoint;
+                  setFromPoint(toPoint);
+                  setToPoint(prev);
+                }}
+              >
+                <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
+
+              <label className="text-xs font-bold text-muted">
+                To
                 <select
+                  aria-label="Destination city"
                   value={CITIES.find((c) => c.name === toPoint.label)?.id ?? ""}
                   onChange={(e) => {
                     const c = CITY_BY_ID[e.target.value];
                     if (c) setToPoint({ label: c.name, lat: c.lat, lon: c.lon });
                   }}
-                  className="w-full rounded border border-border bg-background px-2 py-1.5"
+                  className="ml-2 rounded-full border border-border bg-background px-3.5 py-2 text-sm font-bold text-foreground"
                 >
-                  <option value="">Custom</option>
                   {CITIES.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -572,118 +397,77 @@ export function FlightRoutesLab() {
                   ))}
                 </select>
               </label>
-            </div>
 
-            <div className="flex items-center gap-2">
               <Button
                 type="button"
-                variant="outline"
-                size="sm"
-                className="w-full text-xs"
+                variant="default"
                 onClick={() => {
-                  const prevFrom = fromPoint;
-                  setFromPoint(toPoint);
-                  setToPoint(prevFrom);
+                  if (isPlaying) {
+                    setIsPlaying(false);
+                  } else {
+                    setProgress(0);
+                    setIsPlaying(true);
+                    setHasFlown(true);
+                  }
                 }}
               >
-                <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-                Swap Endpoints
+                {isPlaying ? (
+                  <>
+                    <Pause className="h-4 w-4" aria-hidden="true" />
+                    <span>Pause</span>
+                  </>
+                ) : (
+                  <>
+                    <Plane className="h-4 w-4" aria-hidden="true" />
+                    <span>Fly!</span>
+                  </>
+                )}
               </Button>
             </div>
 
-            <div className="space-y-1.5 text-xs">
-              <p className="font-medium">Map Click Sets:</p>
-              <div className="grid grid-cols-2 gap-1.5">
+            <div className="flex flex-wrap gap-2">
+              {QUICK_ROUTES.map((r) => (
                 <button
+                  key={r.label}
                   type="button"
-                  onClick={() => setClickTarget("from")}
-                  className={`rounded border px-2 py-1.5 cursor-pointer ${
-                    clickTarget === "from"
-                      ? "border-primary bg-[#EFF4FD] text-primary font-semibold"
-                      : "border-border bg-background"
-                  }`}
+                  onClick={() => selectPreset(r.from, r.to)}
+                  className="rounded-full bg-background px-3.5 py-1.5 text-xs font-bold hover:bg-secondary-bg cursor-pointer"
                 >
-                  Departure
+                  {r.label}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setClickTarget("to")}
-                  className={`rounded border px-2 py-1.5 cursor-pointer ${
-                    clickTarget === "to"
-                      ? "border-primary bg-[#EFF4FD] text-primary font-semibold"
-                      : "border-border bg-background"
-                  }`}
-                >
-                  Destination
-                </button>
-              </div>
+              ))}
             </div>
-
-            <div className="space-y-1.5 text-xs border-t border-border pt-3">
-              <label htmlFor="proj-select" className="font-medium block">
-                2D Map Projection
-              </label>
+          </div>
+        }
+        moreOptions={
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 text-xs font-semibold items-center">
+            <label className="flex items-center gap-2">
+              <span>Map style</span>
               <select
-                id="proj-select"
                 value={projectionType}
                 onChange={(e) =>
                   setProjectionType(e.target.value as MapProjectionType)
                 }
-                className="w-full rounded border border-border bg-background px-2.5 py-2"
+                className="rounded-full border border-border bg-background px-3 py-1.5"
               >
                 <option value="mercator">Mercator</option>
                 <option value="equirectangular">Equirectangular</option>
-                <option value="azimuthal">Azimuthal Equidistant (N-Pole)</option>
-                <option value="orthographic">Orthographic (Globe Face)</option>
+                <option value="azimuthal">North-Pole Flat Disk</option>
+                <option value="orthographic">Globe Face</option>
               </select>
-            </div>
-
-            <div className="space-y-2 border-t border-border pt-3 text-xs">
-              <div className="flex justify-between">
-                <label htmlFor="speed-slider">Assumed Speed</label>
-                <span className="font-mono text-muted">
-                  {cruiseSpeedKmh} km/h
-                </span>
-              </div>
-              <Slider
-                id="speed-slider"
-                label="Illustrative cruise speed"
-                min={500}
-                max={1100}
-                step={20}
-                value={[cruiseSpeedKmh]}
-                onValueChange={([v]) => setCruiseSpeedKmh(v)}
+            </label>
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span>Show compass line</span>
+              <Switch checked={showRhumbLine} onCheckedChange={setShowRhumbLine} />
+            </label>
+            <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <span>Compare flat-disk distance</span>
+              <Switch
+                checked={compareFlatDisk}
+                onCheckedChange={setCompareFlatDisk}
               />
-
-              <label className="flex items-center justify-between gap-2 cursor-pointer">
-                <span>Show great-circle path</span>
-                <Switch
-                  checked={showGreatCircle}
-                  onCheckedChange={setShowGreatCircle}
-                />
-              </label>
-              <label className="flex items-center justify-between gap-2 cursor-pointer">
-                <span>Show rhumb line</span>
-                <Switch
-                  checked={showRhumbLine}
-                  onCheckedChange={setShowRhumbLine}
-                />
-              </label>
-              <label className="flex items-center justify-between gap-2 cursor-pointer">
-                <span className="flex items-center gap-1">
-                  Compare flat-disk model
-                  <ScienceTooltip
-                    term="Flat-disk distance test"
-                    explanation="Calibrates a North-Pole flat disk to true north–south distances and computes straight planar chord lengths between cities."
-                  />
-                </span>
-                <Switch
-                  checked={compareFlatDisk}
-                  onCheckedChange={setCompareFlatDisk}
-                />
-              </label>
-            </div>
-          </>
+            </label>
+          </div>
         }
       />
     </ExperimentShell>

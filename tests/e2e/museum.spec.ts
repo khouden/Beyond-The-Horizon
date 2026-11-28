@@ -11,8 +11,8 @@ const EXPERIMENT_SLUGS = [
   "gravity",
 ];
 
-test.describe("Beyond the Horizon E2E Verification", () => {
-  test("homepage loads cleanly without console errors and links to all exhibits", async ({
+test.describe("Beyond the Horizon Redesign E2E Verification", () => {
+  test("homepage loads playfully with zero errors and links to all 8 playgrounds", async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -20,13 +20,13 @@ test.describe("Beyond the Horizon E2E Verification", () => {
 
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: /Beyond the Horizon\./i })
+      page.getByRole("heading", { name: /Is Earth really round\?/i })
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: /Earth in numbers/i })
+      page.getByRole("heading", { name: /How close can you get\?/i })
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: /The evidence is all around us\./i })
+      page.getByRole("heading", { name: /Let's experiment!/i })
     ).toBeVisible();
 
     for (const slug of EXPERIMENT_SLUGS) {
@@ -35,7 +35,6 @@ test.describe("Beyond the Horizon E2E Verification", () => {
       ).toBeVisible();
     }
 
-    // No horizontal overflow
     const hasOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth + 1
     );
@@ -43,7 +42,7 @@ test.describe("Beyond the Horizon E2E Verification", () => {
     expect(errors).toEqual([]);
   });
 
-  test("all eight experiment routes render interactive laboratories", async ({
+  test("all eight experiment playgrounds render and Day & Night runs with zero console errors", async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -60,22 +59,21 @@ test.describe("Beyond the Horizon E2E Verification", () => {
       ).toBeVisible();
     }
 
-    // Verify toggling annotations on Day & Night 3D globe triggers zero React unmount errors
     await page.goto("/experiments/day-and-night", { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: /Hide annotations/i }).click();
-    await page.getByRole("button", { name: /Show annotations/i }).click();
+    await page.getByRole("button", { name: /Jump to Tokyo Noon/i }).click();
+    await expect(page.getByText(/Discovered!/i)).toBeVisible();
     expect(consoleErrors).toEqual([]);
   });
 
-  test("earth-scale guided mode, presets, and sources page work", async ({
+  test("earth-scale discovery, expandable science accordion, sources and about pages work", async ({
     page,
   }) => {
     await page.goto("/experiments/earth-scale", { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: /^Human\s*5 m$/i }).click();
-    await expect(page.getByText(/5\.0 m/i).first()).toBeVisible();
+    await page.getByRole("button", { name: /^Human$/i }).click();
+    await expect(page.getByText(/Looks flat, doesn't it\?/i)).toBeVisible();
 
-    await page.getByRole("tab", { name: /Guided Mode/i }).click();
-    await expect(page.getByText(/Step 1 \/ 4/i)).toBeVisible();
+    await page.getByRole("button", { name: /Explore the math/i }).click();
+    await expect(page.getByText(/6,371,000 m/i).first()).toBeVisible();
 
     await page.goto("/sources");
     await expect(
@@ -96,7 +94,6 @@ test.describe("Beyond the Horizon E2E Verification", () => {
     });
     const page = await context.newPage();
 
-    // Override WebGL context creation to verify 2D orthographic fallback renders cleanly
     await page.addInitScript(() => {
       const orig = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (

@@ -2,22 +2,26 @@
 @import "katex/dist/katex.min.css";
 
 :root {
-  --background: #f7f7f2;
+  --background: #faf9f6;
+  --secondary-bg: #eef5ff;
   --surface: #ffffff;
-  --foreground: #171c21;
-  --muted: #64707b;
-  --border: #dee2e5;
-  --primary: #245bdb;
+  --foreground: #202b3c;
+  --muted: #64748b;
+  --border: #e5e9f0;
+  --primary: #4676f5;
   --primary-foreground: #ffffff;
-  --space: #09131f;
-  --ocean: #2866ad;
-  --land: #74a68c;
-  --sunlight: #e9b949;
-  --highlight: #d97745;
+  --space: #0f1c2e;
+  --ocean: #56b5e9;
+  --land: #65c995;
+  --sunlight: #ffd166;
+  --highlight: #ff9566;
+  --purple: #a78bfa;
+  --pink: #f5a9c4;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-secondary-bg: var(--secondary-bg);
   --color-surface: var(--surface);
   --color-foreground: var(--foreground);
   --color-muted: var(--muted);
@@ -29,10 +33,13 @@
   --color-land: var(--land);
   --color-sunlight: var(--sunlight);
   --color-highlight: var(--highlight);
+  --color-purple: var(--purple);
+  --color-pink: var(--pink);
 
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-nunito-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 html {
@@ -53,29 +60,28 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Accessible focus ring across interactive controls */
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Accessible focus ring */
 :focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 3px solid var(--primary);
   outline-offset: 2px;
 }
 
-/* Editorial prose helper */
-.prose-editorial {
-  max-width: 68ch;
+.prose-friendly {
+  max-width: 58ch;
   line-height: 1.65;
 }
 
-/* Subtle engineering grid background for light simulation canvases */
-.bg-diagram-grid {
-  background-image:
-    linear-gradient(to right, rgba(23, 28, 33, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(23, 28, 33, 0.04) 1px, transparent 1px);
-  background-size: 32px 32px;
-}
-
-.bg-space-grid {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 36px 36px;
+.bg-play-dots {
+  background-image: radial-gradient(
+    rgba(32, 43, 60, 0.06) 1.2px,
+    transparent 1.2px
+  );
+  background-size: 24px 24px;
 }

@@ -12,41 +12,40 @@ function renderWithProviders(ui: React.ReactElement) {
   return render(<TooltipProvider>{ui}</TooltipProvider>);
 }
 
-describe("Interactive Experiments Component Tests", () => {
-  it("renders Earth Scale lab, switches presets, and resets", async () => {
+describe("Interactive Playgrounds Component Tests", () => {
+  it("renders Earth is HUGE! playground, zooms to Human, triggers discovery, and resets", async () => {
     const user = userEvent.setup();
     renderWithProviders(<EarthScaleLab />);
-    expect(
-      screen.getByText(/How can something curved appear perfectly flat\?/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Why does Earth look flat\?/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /^Human\s*5 m$/i }));
+    await user.click(screen.getByRole("button", { name: /^Human$/i }));
     expect(screen.getAllByText(/5\.0 m/i).length).toBeGreaterThan(0);
-
-    await user.click(screen.getByRole("tab", { name: /Guided Mode/i }));
-    expect(screen.getByText(/Step 1 \/ 4/i)).toBeInTheDocument();
+    expect(screen.getByText(/Looks flat, doesn't it\?/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Reset/i }));
     expect(screen.getAllByText(/24,500 km/i).length).toBeGreaterThan(0);
   });
 
-  it("renders Horizon lab and switches flat comparison", async () => {
+  it("renders Horizon playground and switches flat comparison inside More options", async () => {
     const user = userEvent.setup();
     renderWithProviders(<HorizonLab />);
     expect(
-      screen.getByText(/Why does the bottom of a distant ship disappear first\?/i)
+      screen.getByText(/Why does the bottom disappear first\?/i)
     ).toBeInTheDocument();
 
+    await user.click(screen.getByRole("button", { name: /More options/i }));
     const compareSwitch = screen.getByRole("switch", {
       name: /Compare ideal flat surface/i,
     });
     await user.click(compareSwitch);
-    expect(screen.getByText(/0\.00 m \(Flat\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Flat comparison: 100% visible/i)).toBeInTheDocument();
   });
 
-  it("renders Eratosthenes lab and handles custom zero-difference input gracefully", async () => {
+  it("renders Eratosthenes playground and handles custom zero-difference input", async () => {
     const user = userEvent.setup();
     renderWithProviders(<EratosthenesLab />);
+
+    await user.click(screen.getByRole("button", { name: /More options/i }));
     await user.click(screen.getByRole("tab", { name: /Your Data/i }));
 
     const shadow1Input = screen.getByLabelText(/Shadow 1/i);
@@ -54,15 +53,17 @@ describe("Interactive Experiments Component Tests", () => {
     fireEvent.change(shadow1Input, { target: { value: "0" } });
     fireEvent.change(shadow2Input, { target: { value: "0" } });
 
-    expect(screen.getByText(/Need Δθ > 0°/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Need Δθ > 0°/i).length).toBeGreaterThan(0);
   });
 
-  it("renders Stars and Latitude lab and updates pole altitude on preset click", async () => {
+  it("renders Stars playground and triggers discovery in the Southern Hemisphere", async () => {
     const user = userEvent.setup();
     renderWithProviders(<StarsAndLatitudeLab />);
     await user.click(
-      screen.getByRole("button", { name: /^North Pole \(\+90°\)$/i })
+      screen.getByRole("button", { name: /Sydney \(−33\.9°\)/i })
     );
-    expect(screen.getAllByText(/90\.0°/i).length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/New skies appear as you travel!/i)
+    ).toBeInTheDocument();
   });
 });

@@ -1,97 +1,117 @@
-import React from "react";
+"use client";
+
+import React, { useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowRight, Clock } from "lucide-react";
+import { motion } from "motion/react";
+import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { EXPERIMENTS } from "@/data/experiments";
 import { ExperimentIllustration } from "@/components/experiments/experiment-illustration";
+import { useExplorationStore } from "@/stores/exploration-store";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
+
+const emptySub = () => () => {};
 
 export function ExperimentCollection() {
+  const exploredSlugs = useExplorationStore((s) => s.exploredSlugs);
+  const reducedMotion = useReducedMotion();
+  const mounted = useSyncExternalStore(
+    emptySub,
+    () => true,
+    () => false
+  );
+  const explored = mounted ? exploredSlugs : [];
+
   return (
     <section
       aria-labelledby="collection-heading"
-      className="py-20 lg:py-28 border-b border-border bg-surface"
+      className="py-16 lg:py-24 bg-background"
     >
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 space-y-12">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="space-y-2 max-w-2xl">
-            <p className="font-mono text-xs uppercase tracking-widest text-primary">
-              The Exhibition
-            </p>
-            <h2
-              id="collection-heading"
-              className="font-serif text-3xl sm:text-5xl text-foreground"
-            >
-              Eight interactive experiments
-            </h2>
-          </div>
-          <Link
-            href="/experiments"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+      <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-10 space-y-10">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h2
+            id="collection-heading"
+            className="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-foreground"
           >
-            <span>Browse full exhibition index</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
+            Let&apos;s experiment!
+          </h2>
+
+          {explored.length > 0 && (
+            <div className="inline-flex items-center gap-2 rounded-full bg-secondary-bg px-4 py-2 text-sm font-bold text-primary">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {explored.length} of {EXPERIMENTS.length} experiments explored!
+              </span>
+            </div>
+          )}
         </div>
 
-        {/* Asymmetric Editorial Exhibition Grid */}
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {EXPERIMENTS.map((exp, idx) => {
-            // Alternate wider hero exhibits (01, 04, 07) with paired exhibits for editorial rhythm
-            const isWide = idx === 0 || idx === 3 || idx === 6;
-            const colSpan = isWide ? "md:col-span-12 lg:col-span-8" : "md:col-span-6 lg:col-span-4";
-            const wideSpan = idx === 0 ? "md:col-span-12 lg:col-span-8" : colSpan;
-
+            const isDone = explored.includes(exp.slug);
             return (
-              <Link
+              <motion.div
                 key={exp.slug}
-                href={`/experiments/${exp.slug}`}
-                className={`group flex flex-col justify-between overflow-hidden rounded-lg border border-border bg-background transition-colors hover:border-primary ${
-                  idx === 0 || idx === 7
-                    ? "md:col-span-12 lg:col-span-8"
-                    : idx === 1 || idx === 6
-                    ? "md:col-span-6 lg:col-span-4"
-                    : "md:col-span-6 lg:col-span-6"
-                }`}
+                whileHover={reducedMotion ? undefined : { y: -5 }}
+                transition={{ type: "spring", stiffness: 360, damping: 24 }}
+                className="h-full"
               >
-                <div className="border-b border-border overflow-hidden">
-                  <ExperimentIllustration
-                    slug={exp.slug}
-                    className={`w-full transition-transform duration-500 group-hover:scale-[1.02] ${
-                      idx === 0 || idx === 7 ? "h-56 sm:h-64" : "h-48"
-                    }`}
-                  />
-                </div>
-                <div className="flex flex-1 flex-col justify-between p-6 space-y-4">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs font-mono text-muted">
-                      <span>
-                        {exp.number} · {exp.category}
+                <Link
+                  href={`/experiments/${exp.slug}`}
+                  className="group flex h-full flex-col overflow-hidden rounded-3xl border-2 border-transparent bg-surface shadow-[0_8px_24px_-8px_rgba(32,43,60,0.1)] transition-all hover:shadow-[0_16px_36px_-10px_rgba(32,43,60,0.16)]"
+                  style={{ borderColor: `${exp.accentColor}28` }}
+                >
+                  <div
+                    className="relative overflow-hidden p-3 pb-0"
+                    style={{ backgroundColor: exp.pastelBg }}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <span
+                        className="inline-flex h-7 items-center rounded-full px-3 text-xs font-extrabold text-white"
+                        style={{ backgroundColor: exp.accentColor }}
+                      >
+                        {idx + 1}
                       </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3 w-3" aria-hidden="true" />
-                        Est. {exp.estimatedMinutes} min
-                      </span>
+                      {isDone && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-bold text-foreground shadow-xs">
+                          <Check
+                            className="h-3 w-3 text-[#2E9B63] stroke-[3]"
+                            aria-hidden="true"
+                          />
+                          Explored
+                        </span>
+                      )}
                     </div>
-                    <h3 className="font-serif text-2xl text-foreground group-hover:text-primary transition-colors">
-                      {exp.title}
-                    </h3>
-                    <p className="text-sm font-medium text-foreground/85">
-                      {exp.question}
-                    </p>
-                    <p className="text-xs sm:text-sm text-muted leading-relaxed">
-                      {exp.shortDescription}
-                    </p>
+                    <div className="overflow-hidden rounded-2xl">
+                      <ExperimentIllustration
+                        slug={exp.slug}
+                        className="w-full h-40 transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5 text-xs font-mono font-semibold text-primary pt-1">
-                    <span>Explore exhibit</span>
-                    <ArrowRight
-                      className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1"
-                      aria-hidden="true"
-                    />
+
+                  <div className="flex flex-1 flex-col justify-between p-5 space-y-3">
+                    <div className="space-y-1">
+                      <h3 className="font-display text-2xl font-extrabold text-foreground leading-tight">
+                        {exp.title}
+                      </h3>
+                      <p className="text-sm font-medium text-muted">
+                        {exp.question}
+                      </p>
+                    </div>
+
+                    <div
+                      className="inline-flex items-center gap-1.5 text-sm font-bold pt-1"
+                      style={{ color: exp.accentColor }}
+                    >
+                      <span>Play</span>
+                      <ArrowRight
+                        className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                        aria-hidden="true"
+                      />
+                    </div>
                   </div>
-                </div>
-                {/* Suppress unused variable warning by removing unused variable */}
-                {wideSpan ? null : null}
-              </Link>
+                </Link>
+              </motion.div>
             );
           })}
         </div>

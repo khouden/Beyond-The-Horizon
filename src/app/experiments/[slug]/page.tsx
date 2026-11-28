@@ -20,10 +20,10 @@ export async function generateMetadata({
 
   return {
     title: `Experiment ${experiment.number}: ${experiment.title}`,
-    description: `${experiment.question} ${experiment.shortDescription}`,
+    description: `${experiment.question} ${experiment.instruction}`,
     openGraph: {
       title: `${experiment.title} — Beyond the Horizon`,
-      description: experiment.shortDescription,
+      description: experiment.instruction,
     },
   };
 }
