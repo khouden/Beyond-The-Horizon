@@ -1,0 +1,81 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+:root {
+  --background: #f7f7f2;
+  --surface: #ffffff;
+  --foreground: #171c21;
+  --muted: #64707b;
+  --border: #dee2e5;
+  --primary: #245bdb;
+  --primary-foreground: #ffffff;
+  --space: #09131f;
+  --ocean: #2866ad;
+  --land: #74a68c;
+  --sunlight: #e9b949;
+  --highlight: #d97745;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-space: var(--space);
+  --color-ocean: var(--ocean);
+  --color-land: var(--land);
+  --color-sunlight: var(--sunlight);
+  --color-highlight: var(--highlight);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Accessible focus ring across interactive controls */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Editorial prose helper */
+.prose-editorial {
+  max-width: 68ch;
+  line-height: 1.65;
+}
+
+/* Subtle engineering grid background for light simulation canvases */
+.bg-diagram-grid {
+  background-image:
+    linear-gradient(to right, rgba(23, 28, 33, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 28, 33, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.bg-space-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
