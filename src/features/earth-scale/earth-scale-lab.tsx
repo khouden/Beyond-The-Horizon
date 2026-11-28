@@ -134,7 +134,7 @@ export function EarthScaleLab() {
   const pxPerMeter = svgW / viewWidthM;
   const radiusPx = effectiveRadiusM * pxPerMeter;
   const isFullPlanetView = radiusPx <= 220;
-  const surfaceY = isFullPlanetView ? svgH / 2 - radiusPx : 255;
+  const surfaceY = isFullPlanetView ? svgH / 2 - radiusPx : 330;
   const centerY = surfaceY + radiusPx;
 
   const trueEdgeDropM = calculateTangentDrop(
@@ -436,7 +436,7 @@ export function EarthScaleLab() {
                 <ObserverFigure
                   x={cx}
                   y={surfaceY}
-                  height={Math.min(260, humanPx)}
+                  height={Math.min(185, humanPx)}
                   color="#202B3C"
                 />
               ) : (
@@ -516,18 +516,18 @@ export function EarthScaleLab() {
         primaryControls={
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-4">
-              <label
-                htmlFor="earth-scale-zoom-slider"
+              <span
+                id="earth-scale-zoom-label"
                 className="text-sm font-bold text-foreground"
               >
                 Zoom into Earth
-              </label>
+              </span>
               <span className="font-display text-lg font-extrabold text-primary">
                 {formatLengthSI(viewWidthM, viewWidthM >= 1000 ? 0 : 1)}
               </span>
             </div>
             <Slider
-              id="earth-scale-zoom-slider"
+              aria-labelledby="earth-scale-zoom-label"
               label="Zoom into Earth"
               accentColor={experiment.accentColor}
               min={MIN_LOG}
@@ -587,7 +587,7 @@ export function EarthScaleLab() {
           </div>
         }
         moreOptions={
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs font-semibold">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 text-xs font-semibold items-center">
             <div className="space-y-1">
               <div className="flex justify-between">
                 <span>Human height</span>

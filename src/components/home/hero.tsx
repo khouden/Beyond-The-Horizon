@@ -77,7 +77,7 @@ export function HomeHero() {
               transparentBg
               enableZoom={false}
               sunDirection={[4.5, 1.8, 3.2]}
-              ambientIntensity={0.34}
+              ambientIntensity={0.52}
               cameraPosition={[0.45, 0.75, 4.75]}
             />
 
@@ -85,9 +85,8 @@ export function HomeHero() {
               <button
                 type="button"
                 onClick={() => setAutoRotate((v) => !v)}
-                aria-pressed={!autoRotate}
                 aria-label={
-                  autoRotate ? "Pause Earth rotation" : "Resume Earth rotation"
+                  autoRotate ? "Pause Earth rotation" : "Spin Earth"
                 }
                 className="pointer-events-auto inline-flex h-10 items-center gap-1.5 rounded-full bg-white/15 border border-white/20 px-4 text-xs font-bold text-white hover:bg-white/25 cursor-pointer backdrop-blur-xs"
               >

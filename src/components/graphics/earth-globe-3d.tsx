@@ -44,7 +44,7 @@ export interface EarthGlobe3DProps {
   ambientIntensity?: number;
   pins?: GlobePin[];
   arcPoints?: { lat: number; lon: number }[];
-  animatedMarker?: { lat: number; lon: number } | null;
+  animatedMarker?: { lat: number; lon: number; altitude?: number } | null;
   cameraPosition?: [number, number, number];
   enableZoom?: boolean;
   minDistance?: number;
@@ -55,7 +55,13 @@ export interface EarthGlobe3DProps {
   className?: string;
 }
 
-function GlobePinLabel({ label }: { label: string }) {
+function GlobePinLabel({
+  label,
+  position = [0, 0.085, 0],
+}: {
+  label: string;
+  position?: [number, number, number];
+}) {
   const { texture, aspect } = useMemo(() => {
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
@@ -101,10 +107,10 @@ function GlobePinLabel({ label }: { label: string }) {
     };
   }, [texture]);
 
-  const spriteHeight = 0.088;
+  const spriteHeight = 0.095;
   return (
     <sprite
-      position={[0, 0.085, 0]}
+      position={position}
       scale={[spriteHeight * aspect, spriteHeight, 1]}
     >
       <spriteMaterial
@@ -303,13 +309,19 @@ function EarthSceneContent({
 
         {pins.map((pin) => {
           const pos = latLonToThreeCoords(pin.lat, pin.lon, radius + 0.02);
+          const unit = latLonToThreeCoords(pin.lat, pin.lon, 1);
+          const labelOffset: [number, number, number] = [
+            unit[0] * 0.14,
+            unit[1] * 0.14,
+            unit[2] * 0.14,
+          ];
           return (
             <group key={pin.id} position={pos}>
               <mesh>
-                <sphereGeometry args={[0.032, 16, 16]} />
+                <sphereGeometry args={[0.036, 16, 16]} />
                 <meshBasicMaterial color={pin.color ?? "#E9B949"} />
               </mesh>
-              <GlobePinLabel label={pin.label} />
+              <GlobePinLabel label={pin.label} position={labelOffset} />
             </group>
           );
         })}
@@ -319,11 +331,11 @@ function EarthSceneContent({
             position={latLonToThreeCoords(
               animatedMarker.lat,
               animatedMarker.lon,
-              radius + 0.038
+              radius + 0.04 + (animatedMarker.altitude ?? 0)
             )}
           >
-            <sphereGeometry args={[0.045, 16, 16]} />
-            <meshBasicMaterial color="#E9B949" />
+            <sphereGeometry args={[0.048, 16, 16]} />
+            <meshBasicMaterial color="#EF4444" />
           </mesh>
         )}
       </group>
@@ -384,7 +396,7 @@ export function EarthGlobe3D(props: EarthGlobe3DProps) {
           <Canvas
             dpr={[1, 2]}
             camera={{
-              position: props.cameraPosition ?? [0, 0.85, 3.65],
+              position: props.cameraPosition ?? [0.35, 0.75, 4.85],
               fov: 40,
             }}
             gl={{

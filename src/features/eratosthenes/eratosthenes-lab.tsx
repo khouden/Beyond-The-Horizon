@@ -279,7 +279,7 @@ export function EratosthenesLab() {
                 endAngleDeg={-(computed.latB - sunDecDeg)}
                 color="#FF9566"
                 label={`${computed.deltaDeg.toFixed(1)}°`}
-                labelRadiusOffset={26}
+                labelRadiusOffset={36}
               />
 
               {/* Stick A */}
@@ -379,7 +379,7 @@ export function EratosthenesLab() {
                 fontSize="12"
                 fontWeight="700"
               >
-                Sunlight from Sun →
+                ← Sunlight from Sun
               </text>
             </svg>
           </div>
@@ -388,13 +388,13 @@ export function EratosthenesLab() {
           modeType === "interactive" ? (
             <div className="space-y-3">
               <div className="flex justify-between text-sm font-bold">
-                <label htmlFor="erat-lat1">Move Stick A North or South</label>
+                <span id="erat-lat1-label">Move Stick A North or South</span>
                 <span className="text-primary">
                   {formatLengthSI(computed.distM, 0)} apart
                 </span>
               </div>
               <Slider
-                id="erat-lat1"
+                aria-labelledby="erat-lat1-label"
                 label="Stick A latitude"
                 accentColor={experiment.accentColor}
                 min={-30}
@@ -429,9 +429,11 @@ export function EratosthenesLab() {
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs font-bold">
-              <label className="space-y-1">
+              <label htmlFor="erat-custom-dist" className="space-y-1">
                 <span>Distance (km)</span>
                 <input
+                  id="erat-custom-dist"
+                  name="customDistKm"
                   type="number"
                   min={10}
                   max={20000}
@@ -442,9 +444,11 @@ export function EratosthenesLab() {
                   className="w-full rounded-xl border border-border bg-background px-2.5 py-2"
                 />
               </label>
-              <label className="space-y-1">
+              <label htmlFor="erat-custom-stick1" className="space-y-1">
                 <span>Stick 1 (m)</span>
                 <input
+                  id="erat-custom-stick1"
+                  name="customStick1M"
                   type="number"
                   min={0.1}
                   step={0.1}
@@ -455,9 +459,11 @@ export function EratosthenesLab() {
                   className="w-full rounded-xl border border-border bg-background px-2.5 py-2"
                 />
               </label>
-              <label className="space-y-1">
+              <label htmlFor="erat-custom-shadow1" className="space-y-1">
                 <span>Shadow 1 (m)</span>
                 <input
+                  id="erat-custom-shadow1"
+                  name="customShadow1M"
                   type="number"
                   step={0.01}
                   value={customShadow1M}
@@ -467,9 +473,11 @@ export function EratosthenesLab() {
                   className="w-full rounded-xl border border-border bg-background px-2.5 py-2"
                 />
               </label>
-              <label className="space-y-1">
+              <label htmlFor="erat-custom-stick2" className="space-y-1">
                 <span>Stick 2 (m)</span>
                 <input
+                  id="erat-custom-stick2"
+                  name="customStick2M"
                   type="number"
                   min={0.1}
                   step={0.1}
@@ -480,9 +488,11 @@ export function EratosthenesLab() {
                   className="w-full rounded-xl border border-border bg-background px-2.5 py-2"
                 />
               </label>
-              <label className="space-y-1">
+              <label htmlFor="erat-custom-shadow2" className="space-y-1">
                 <span>Shadow 2 (m)</span>
                 <input
+                  id="erat-custom-shadow2"
+                  name="customShadow2M"
                   type="number"
                   step={0.01}
                   value={customShadow2M}
@@ -496,7 +506,7 @@ export function EratosthenesLab() {
           )
         }
         moreOptions={
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 text-xs font-semibold items-center">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 text-xs font-semibold items-center">
             <Tabs
               value={modeType}
               onValueChange={(v) => setModeType(v as ModeType)}
@@ -532,7 +542,7 @@ export function EratosthenesLab() {
               </button>
             </div>
 
-            <label className="flex items-center justify-between gap-2 cursor-pointer">
+            <label className="flex items-center gap-3 cursor-pointer">
               <span>Add 3rd test stick</span>
               <Switch
                 checked={showThirdPoint}

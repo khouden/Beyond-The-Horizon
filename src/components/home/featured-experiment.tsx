@@ -10,19 +10,19 @@ import { calculateTangentDrop } from "@/lib/science/geometry";
 import { formatLengthSI } from "@/lib/science/units";
 
 const PREVIEW_STAGES = [
-  { label: "Earth", widthM: 24_500_000 },
-  { label: "Country", widthM: 500_000 },
-  { label: "City", widthM: 5_000 },
   { label: "Human", widthM: 5 },
+  { label: "City", widthM: 5_000 },
+  { label: "Country", widthM: 500_000 },
+  { label: "Earth", widthM: 24_500_000 },
 ];
 
 export function FeaturedExperiment() {
-  const [logWidth, setLogWidth] = useState(Math.log10(24_500_000));
+  const [logWidth, setLogWidth] = useState(Math.log10(5));
   const viewWidthM = Math.pow(10, logWidth);
   const pxPerMeter = 560 / viewWidthM;
   const radiusPx = EARTH_MEAN_RADIUS_M * pxPerMeter;
   const isFullPlanet = radiusPx <= 135;
-  const surfaceY = isFullPlanet ? 145 - radiusPx : 170;
+  const surfaceY = isFullPlanet ? 145 - radiusPx : 225;
 
   const pathD = (() => {
     if (radiusPx <= 900) return null;
@@ -42,12 +42,12 @@ export function FeaturedExperiment() {
   const humanPx = 1.7 * pxPerMeter;
   const reactionText =
     viewWidthM > 6_000_000
-      ? "That's the whole planet!"
+      ? "Whoa — that's the whole planet!"
       : viewWidthM > 200_000
-      ? "Getting closer..."
+      ? "Look! Earth is curving away!"
       : viewWidthM > 1_000
-      ? "Whoa, the curve almost vanished!"
-      : "There's our human—it looks completely flat!";
+      ? "Zooming out over a whole city..."
+      : "Looks flat down here! Zoom out to see Earth's curve.";
 
   return (
     <section
@@ -64,7 +64,7 @@ export function FeaturedExperiment() {
               How close can you get?
             </h2>
             <p className="text-base sm:text-lg font-medium text-muted">
-              Slide to zoom straight down onto Earth&apos;s surface.
+              Start at human size and slide out to see Earth&apos;s curve.
             </p>
           </div>
           <Link
@@ -129,7 +129,7 @@ export function FeaturedExperiment() {
                 <ObserverFigure
                   x={280}
                   y={surfaceY}
-                  height={Math.min(115, humanPx)}
+                  height={Math.min(140, humanPx)}
                   color="#FFFFFF"
                 />
               ) : (

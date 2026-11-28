@@ -270,10 +270,11 @@ export function FlightRoutesLab() {
         visualization={
           <div className="grid h-full w-full grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-white/10 bg-space">
             {/* 3D Globe */}
-            <div className="h-[270px] sm:h-[360px] lg:h-[430px]">
+            <div className="h-[290px] sm:h-[380px] lg:h-[450px] pt-10">
               <EarthGlobe3D
                 ambientIntensity={0.68}
                 showGraticule={false}
+                cameraPosition={[0.35, 0.85, 5.1]}
                 pins={[
                   { id: "from", label: fromPoint.label, lat: fromPoint.lat, lon: fromPoint.lon, color: "#65C995" },
                   { id: "to", label: toPoint.label, lat: toPoint.lat, lon: toPoint.lon, color: "#FF9566" },
@@ -346,9 +347,11 @@ export function FlightRoutesLab() {
         primaryControls={
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <label className="text-xs font-bold text-muted">
+              <label htmlFor="flight-from-city" className="text-xs font-bold text-muted">
                 From
                 <select
+                  id="flight-from-city"
+                  name="fromCity"
                   aria-label="Starting city"
                   value={CITIES.find((c) => c.name === fromPoint.label)?.id ?? ""}
                   onChange={(e) => {
@@ -379,9 +382,11 @@ export function FlightRoutesLab() {
                 <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
               </Button>
 
-              <label className="text-xs font-bold text-muted">
+              <label htmlFor="flight-to-city" className="text-xs font-bold text-muted">
                 To
                 <select
+                  id="flight-to-city"
+                  name="toCity"
                   aria-label="Destination city"
                   value={CITIES.find((c) => c.name === toPoint.label)?.id ?? ""}
                   onChange={(e) => {
@@ -441,9 +446,11 @@ export function FlightRoutesLab() {
         }
         moreOptions={
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 text-xs font-semibold items-center">
-            <label className="flex items-center gap-2">
+            <label htmlFor="flight-map-style" className="flex items-center gap-2">
               <span>Map style</span>
               <select
+                id="flight-map-style"
+                name="mapStyle"
                 value={projectionType}
                 onChange={(e) =>
                   setProjectionType(e.target.value as MapProjectionType)

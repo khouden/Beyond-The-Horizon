@@ -202,6 +202,7 @@ export function GravityLab() {
               <EarthGlobe3D
                 ambientIntensity={0.62}
                 showGraticule={false}
+                cameraPosition={[2.2, 0.1, 4.7]}
                 pins={[
                   {
                     id: "explorer",
@@ -210,7 +211,30 @@ export function GravityLab() {
                     lon: obs3DLon,
                     color: "#EC6B9A",
                   },
+                  {
+                    id: "north",
+                    label: "North Pole",
+                    lat: 80,
+                    lon: 0,
+                    color: "#65C995",
+                  },
+                  {
+                    id: "south",
+                    label: "Opposite Side",
+                    lat: -80,
+                    lon: 0,
+                    color: "#FFD166",
+                  },
                 ]}
+                animatedMarker={
+                  currentAltKm > 0
+                    ? {
+                        lat: obs3DLat,
+                        lon: obs3DLon,
+                        altitude: (currentAltKm / 6371) * 0.45,
+                      }
+                    : null
+                }
               />
             </div>
           ) : (
@@ -311,11 +335,11 @@ export function GravityLab() {
         primaryControls={
           <div className="space-y-3">
             <div className="flex justify-between text-sm font-bold">
-              <label htmlFor="explorer-pos-slider">Walk Around Earth</label>
+              <span id="explorer-pos-label">Walk Around Earth</span>
               <span className="text-primary">{observerAngleDeg}°</span>
             </div>
             <Slider
-              id="explorer-pos-slider"
+              aria-labelledby="explorer-pos-label"
               label="Explorer position around Earth"
               accentColor={experiment.accentColor}
               min={0}

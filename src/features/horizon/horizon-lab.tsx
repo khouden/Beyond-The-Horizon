@@ -407,14 +407,14 @@ export function HorizonLab() {
           </div>
         }
         primaryControls={
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
             <div className="space-y-1">
               <div className="flex justify-between text-sm font-bold">
-                <label htmlFor="ship-distance-slider">Ship Distance</label>
+                <span id="ship-distance-label">Ship Distance</span>
                 <span className="text-primary">{shipDistanceKm.toFixed(1)} km</span>
               </div>
               <Slider
-                id="ship-distance-slider"
+                aria-labelledby="ship-distance-label"
                 label="Ship distance"
                 accentColor={experiment.accentColor}
                 min={0.5}
@@ -427,11 +427,11 @@ export function HorizonLab() {
 
             <div className="space-y-1">
               <div className="flex justify-between text-sm font-bold">
-                <label htmlFor="observer-height-slider">Climb Higher</label>
+                <span id="observer-height-label">Climb Higher</span>
                 <span className="text-primary">{observerHeightM.toFixed(1)} m</span>
               </div>
               <Slider
-                id="observer-height-slider"
+                aria-labelledby="observer-height-label"
                 label="Observer height"
                 accentColor="#65C995"
                 min={0.5}
@@ -449,7 +449,7 @@ export function HorizonLab() {
           </div>
         }
         moreOptions={
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 text-xs font-semibold">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-5 text-xs font-semibold items-center">
             <div className="space-y-1">
               <div className="flex justify-between">
                 <span>Binocular zoom</span>

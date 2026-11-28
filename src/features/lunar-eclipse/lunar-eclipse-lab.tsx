@@ -255,7 +255,7 @@ export function LunarEclipseLab() {
         discoverySummary={experiment.discoverySummary}
         onReset={handleReset}
         darkCanvas
-        exaggerationNotice="Sizes & distances compressed so Sun, Earth, and Moon fit together"
+        exaggerationNotice="Sizes & distances compressed for clarity"
         topOverlay={
           <span className="font-display rounded-full bg-[#A78BFA] px-4 py-1 text-sm sm:text-base font-extrabold text-white shadow-sm capitalize">
             {geometry.phase === "none" ? "Full Moon" : `${geometry.phase} Eclipse`}
@@ -408,11 +408,11 @@ export function LunarEclipseLab() {
         primaryControls={
           <div className="space-y-3">
             <div className="flex justify-between text-sm font-bold">
-              <label htmlFor="moon-phase-slider">Move the Moon</label>
+              <span id="moon-phase-label">Move the Moon</span>
               <span className="text-primary">{phaseDeg.toFixed(1)}°</span>
             </div>
             <Slider
-              id="moon-phase-slider"
+              aria-labelledby="moon-phase-label"
               label="Moon orbital position"
               accentColor={experiment.accentColor}
               min={-10}

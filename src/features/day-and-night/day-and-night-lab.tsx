@@ -228,25 +228,25 @@ export function DayAndNightLab() {
               ) : (
                 <EarthGlobe3D
                   sunDirection={sunThreeDir}
-                  ambientIntensity={0.18}
+                  ambientIntensity={0.22}
                   showAxis={showAxis}
                   showGraticule={false}
                   pins={globePins}
-                  cameraPosition={[0.5, 1.0, 3.45]}
+                  cameraPosition={[0.45, 0.9, 5.0]}
                 />
               )}
             </div>
 
             {/* Right: Playful City Sun/Moon Cards */}
-            <div className="lg:col-span-5 flex flex-col justify-center gap-2.5 p-4 sm:p-5 bg-[#132338]">
-              <p className="text-xs font-bold uppercase tracking-wider text-white/70 mb-1">
+            <div className="lg:col-span-5 flex flex-col justify-center gap-2 px-4 pb-4 pt-14 sm:px-5 sm:pb-5 sm:pt-14 bg-[#132338]">
+              <p className="text-xs font-bold uppercase tracking-wider text-white/70 mb-0.5">
                 Right now around Earth
               </p>
-              <div className="grid grid-cols-2 lg:grid-cols-1 gap-2.5">
+              <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
                 {cityStatuses.map(({ city, info, civilClock }) => (
                   <div
                     key={city.id}
-                    className={`flex items-center justify-between rounded-2xl px-3.5 py-2.5 transition-colors ${
+                    className={`flex items-center justify-between rounded-2xl px-3.5 py-2 transition-colors ${
                       info.isDaylight
                         ? "bg-white/14 text-white"
                         : "bg-white/5 text-white/75"
@@ -278,11 +278,11 @@ export function DayAndNightLab() {
         primaryControls={
           <div className="space-y-3">
             <div className="flex justify-between text-sm font-bold">
-              <label htmlFor="utc-time-slider">Spin Earth Through the Day</label>
+              <span id="utc-time-label">Spin Earth Through the Day</span>
               <span className="text-primary">{formatHoursToClock(utcHours)} UTC</span>
             </div>
             <Slider
-              id="utc-time-slider"
+              aria-labelledby="utc-time-label"
               label="Time of day"
               accentColor={experiment.accentColor}
               min={0}

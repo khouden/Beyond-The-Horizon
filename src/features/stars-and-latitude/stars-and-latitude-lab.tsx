@@ -341,7 +341,7 @@ export function StarsAndLatitudeLab() {
         primaryControls={
           <div className="space-y-3">
             <div className="flex justify-between text-sm font-bold">
-              <label htmlFor="stars-lat-slider">Travel North or South</label>
+              <span id="stars-lat-label">Travel North or South</span>
               <span className="text-primary">
                 {Math.abs(latitudeDeg).toFixed(1)}°{" "}
                 {latitudeDeg >= 0 ? "N" : "S"} (Pole at{" "}
@@ -349,7 +349,7 @@ export function StarsAndLatitudeLab() {
               </span>
             </div>
             <Slider
-              id="stars-lat-slider"
+              aria-labelledby="stars-lat-label"
               label="Observer latitude"
               accentColor={experiment.accentColor}
               min={-90}
