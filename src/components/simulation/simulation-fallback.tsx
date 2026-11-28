@@ -17,6 +17,7 @@ interface Earth2DFallbackProps {
   centerLon?: number;
   pins?: GlobePin[];
   arcPoints?: { lat: number; lon: number }[];
+  transparentBg?: boolean;
   caption?: string;
   width?: number;
   height?: number;
@@ -31,6 +32,7 @@ export function Earth2DFallback({
   centerLon = 0,
   pins = [],
   arcPoints = [],
+  transparentBg = false,
   caption = "2D Orthographic fallback (WebGL unavailable)",
   width = 560,
   height = 420,
@@ -71,7 +73,11 @@ export function Earth2DFallback({
   const r = Math.min(width, height) * 0.42;
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-center bg-space p-4 text-white">
+    <div
+      className={`relative flex h-full w-full flex-col items-center justify-center p-4 ${
+        transparentBg ? "bg-transparent text-foreground" : "bg-space text-white"
+      }`}
+    >
       <svg
         viewBox={`0 0 ${width} ${height}`}
         className="h-full max-h-[420px] w-full"

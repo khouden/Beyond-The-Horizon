@@ -65,11 +65,12 @@ test.describe("Beyond the Horizon Redesign E2E Verification", () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test("earth-scale discovery, expandable science accordion, sources and about pages work", async ({
+  test("earth-scale starts at human size, discovers planet curve, accordion, sources and about pages work", async ({
     page,
   }) => {
     await page.goto("/experiments/earth-scale", { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: /^Human$/i }).click();
+    await expect(page.getByText(/5\.0 m/i).first()).toBeVisible();
+    await page.getByRole("button", { name: /^Planet$/i }).click();
     await expect(page.getByText(/Looks flat, doesn't it\?/i)).toBeVisible();
 
     await page.getByRole("button", { name: /Explore the math/i }).click();

@@ -38,6 +38,7 @@ export interface EarthGlobe3DProps {
   showGraticule?: boolean;
   showStars?: boolean;
   showOrbitingSatellite?: boolean;
+  transparentBg?: boolean;
   sunDirection?: [number, number, number];
   /** Ambient fill light intensity (0.12 for dramatic terminator, 0.7 for daytime geography) */
   ambientIntensity?: number;
@@ -128,7 +129,7 @@ function EarthSceneContent({
   pins = [],
   arcPoints = [],
   animatedMarker = null,
-  enableZoom = true,
+  enableZoom = false,
   minDistance = 2.1,
   maxDistance = 6.2,
   isVisible = true,
@@ -351,6 +352,7 @@ export function EarthGlobe3D(props: EarthGlobe3DProps) {
       centerLon={props.fallbackCenterLon ?? -10}
       pins={props.pins}
       arcPoints={props.arcPoints}
+      transparentBg={props.transparentBg}
       caption="Interactive 2D Orthographic Projection (WebGL fallback)"
     />
   );
@@ -358,12 +360,23 @@ export function EarthGlobe3D(props: EarthGlobe3DProps) {
   return (
     <div
       ref={containerRef}
-      className={props.className ?? "relative h-full w-full min-h-[340px] bg-space"}
+      className={
+        props.className ??
+        `relative h-full w-full min-h-[340px] ${
+          props.transparentBg ? "bg-transparent" : "bg-space"
+        }`
+      }
     >
       {webglSupported === false ? (
         fallback
       ) : webglSupported === null ? (
-        <div className="flex h-full w-full items-center justify-center bg-space text-xs font-mono text-white/70">
+        <div
+          className={`flex h-full w-full items-center justify-center text-xs font-mono ${
+            props.transparentBg
+              ? "bg-transparent text-muted"
+              : "bg-space text-white/70"
+          }`}
+        >
           Initializing 3D globe…
         </div>
       ) : (
@@ -374,7 +387,12 @@ export function EarthGlobe3D(props: EarthGlobe3DProps) {
               position: props.cameraPosition ?? [0, 0.85, 3.65],
               fov: 40,
             }}
-            gl={{ antialias: true, powerPreference: "high-performance" }}
+            gl={{
+              antialias: true,
+              alpha: Boolean(props.transparentBg),
+              powerPreference: "high-performance",
+            }}
+            style={props.transparentBg ? { background: "transparent" } : undefined}
           >
             <EarthSceneContent
               {...props}

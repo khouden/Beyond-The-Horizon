@@ -40,8 +40,8 @@ export const EXPERIMENTS: ExperimentMeta[] = [
     slug: "earth-scale",
     title: "Earth is HUGE!",
     question: "Why does Earth look flat?",
-    instruction: "Zoom in from space until you find a tiny human.",
-    challengePrompt: "Zoom all the way down to human scale!",
+    instruction: "Zoom out from a tiny human to see the whole planet.",
+    challengePrompt: "Zoom out to space to see Earth's curve!",
     discoveryTitle: "Looks flat, doesn't it?",
     discoverySummary:
       "Earth is so gigantic compared to you that a tiny patch looks completely flat.",

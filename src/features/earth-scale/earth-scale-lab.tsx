@@ -30,11 +30,11 @@ const MIN_LOG = Math.log10(MIN_VIEW_M);
 const MAX_LOG = Math.log10(MAX_VIEW_M);
 
 const SCALE_PRESETS = [
-  { label: "Planet", widthM: 24_500_000 },
-  { label: "Country", widthM: 1_500_000 },
-  { label: "City", widthM: 20_000 },
-  { label: "Street", widthM: 80 },
   { label: "Human", widthM: 5 },
+  { label: "Street", widthM: 80 },
+  { label: "City", widthM: 20_000 },
+  { label: "Country", widthM: 1_500_000 },
+  { label: "Planet", widthM: 24_500_000 },
 ];
 
 export const EARTH_SCALE_MATH: ExperimentMathSection = {
@@ -80,7 +80,7 @@ export function EarthScaleLab() {
   const experiment = EXPERIMENT_BY_SLUG["earth-scale"];
   const reducedMotion = useReducedMotion();
 
-  const [logWidth, setLogWidth] = useState<number>(Math.log10(24_500_000));
+  const [logWidth, setLogWidth] = useState<number>(MIN_LOG);
   const [isPlaying, setIsPlaying] = useState(false);
   const [humanHeightM, setHumanHeightM] = useState(1.7);
   const [showTangent, setShowTangent] = useState(true);
@@ -100,10 +100,10 @@ export function EarthScaleLab() {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       setLogWidth((prev) => {
-        const next = prev - dt * 0.52;
-        if (next <= MIN_LOG) {
+        const next = prev + dt * 0.52;
+        if (next >= MAX_LOG) {
           setIsPlaying(false);
-          return MIN_LOG;
+          return MAX_LOG;
         }
         return next;
       });
@@ -115,7 +115,7 @@ export function EarthScaleLab() {
 
   const handleReset = useCallback(() => {
     setIsPlaying(false);
-    setLogWidth(Math.log10(24_500_000));
+    setLogWidth(MIN_LOG);
     setHumanHeightM(1.7);
     setShowTangent(true);
     setShowCenter(true);
@@ -175,18 +175,18 @@ export function EarthScaleLab() {
   // Story message as the visitor zooms
   const storyMessage =
     viewWidthM > 6_000_000
-      ? "That's an entire planet!"
+      ? "Whoa — that's the entire curved planet!"
       : viewWidthM > 300_000
-      ? "Getting closer... continents fill the screen!"
+      ? "Look! You can already see Earth bending away!"
       : viewWidthM > 15_000
-      ? "We're the size of a whole city now."
+      ? "We're zoomed out to the size of a whole city."
       : viewWidthM > 180
-      ? "Look! Houses and trees are appearing."
+      ? "Rising past houses and trees..."
       : viewWidthM > 20
-      ? "Zoom just a bit more to meet our human!"
-      : "There's our little human! Looks flat, doesn't it?";
+      ? "Zooming out from the street..."
+      : "Looks flat down here! Zoom out to see Earth's curve.";
 
-  const discovered = viewWidthM <= 25;
+  const discovered = viewWidthM >= 1_000_000;
   const isSpaceBg = viewWidthM > 1_200_000;
 
   return (
@@ -565,8 +565,8 @@ export function EarthScaleLab() {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  if (viewWidthM <= MIN_VIEW_M + 0.5) {
-                    setLogWidth(MAX_LOG);
+                  if (viewWidthM >= MAX_VIEW_M - 10_000) {
+                    setLogWidth(MIN_LOG);
                   }
                   setIsPlaying((p) => !p);
                 }}

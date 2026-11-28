@@ -27,7 +27,7 @@ export function MobileNavigation({
         aria-controls="mobile-nav-menu"
         aria-label={open ? "Close menu" : "Open menu"}
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-foreground shadow-xs"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white"
       >
         {open ? (
           <X className="h-5 w-5" aria-hidden="true" />
@@ -39,7 +39,7 @@ export function MobileNavigation({
       {open && (
         <div
           id="mobile-nav-menu"
-          className="fixed inset-x-0 top-16 z-50 border-b border-border bg-surface px-4 py-4 shadow-lg"
+          className="fixed inset-x-0 top-16 z-50 border-b border-white/10 bg-[#0F1C2E] px-4 py-4 shadow-lg text-white"
         >
           <nav aria-label="Mobile navigation" className="flex flex-col gap-2">
             {links.map((item) => {
@@ -53,13 +53,13 @@ export function MobileNavigation({
                   className={cn(
                     "flex min-h-12 items-center justify-between rounded-2xl px-4 text-base font-semibold transition-colors",
                     active
-                      ? "bg-secondary-bg text-primary"
-                      : "text-foreground hover:bg-background"
+                      ? "bg-white/16 text-white"
+                      : "text-white/85 hover:bg-white/10"
                   )}
                 >
                   <span>{item.label}</span>
                   {item.href === "/experiments" && exploredCount > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/12 px-2.5 py-0.5 text-xs font-bold text-primary">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FFD166] px-2.5 py-0.5 text-xs font-extrabold text-[#0F1C2E]">
                       <Sparkles className="h-3 w-3" aria-hidden="true" />
                       {exploredCount}/{EXPERIMENTS.length}
                     </span>

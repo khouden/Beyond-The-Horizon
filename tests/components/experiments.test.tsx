@@ -13,17 +13,18 @@ function renderWithProviders(ui: React.ReactElement) {
 }
 
 describe("Interactive Playgrounds Component Tests", () => {
-  it("renders Earth is HUGE! playground, zooms to Human, triggers discovery, and resets", async () => {
+  it("renders Earth is HUGE! playground in human size, zooms out to Planet, triggers discovery, and resets", async () => {
     const user = userEvent.setup();
     renderWithProviders(<EarthScaleLab />);
     expect(screen.getByText(/Why does Earth look flat\?/i)).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: /^Human$/i }));
     expect(screen.getAllByText(/5\.0 m/i).length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("button", { name: /^Planet$/i }));
+    expect(screen.getAllByText(/24,500 km/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Looks flat, doesn't it\?/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Reset/i }));
-    expect(screen.getAllByText(/24,500 km/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/5\.0 m/i).length).toBeGreaterThan(0);
   });
 
   it("renders Horizon playground and switches flat comparison inside More options", async () => {
