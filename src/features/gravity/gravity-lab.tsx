@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Compass } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -59,63 +59,73 @@ export function GravityLab() {
   const [observerCount, setObserverCount] = useState(5);
   const [dropStartAltKm, setDropStartAltKm] = useState(2400);
   const [currentAltKm, setCurrentAltKm] = useState(2400);
-  const [velocityMps, setVelocityMps] = useState(0);
   const [isFalling, setIsFalling] = useState(false);
   const [droppedFromBottom, setDroppedFromBottom] = useState(false);
   const [showGravityArrows, setShowGravityArrows] = useState(true);
   const [show3DMode, setShow3DMode] = useState(false);
 
+  const physicsRef = useRef({ altM: 2400 * 1000, velMps: 0 });
+  const observerAngleRef = useRef(observerAngleDeg);
+
+  useEffect(() => {
+    observerAngleRef.current = observerAngleDeg;
+  }, [observerAngleDeg]);
+
   useEffect(() => {
     if (!isFalling || reducedMotion) return;
     let raf = 0;
     let last = performance.now();
-    const timeScale = 230;
+    // 450x real-time simulation lets a 2,400 km drop land smoothly in ~1.8 s
+    const timeScale = 450;
+
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.max(0.001, Math.min(0.05, (now - last) / 1000));
       last = now;
-      setCurrentAltKm((altKm) => {
-        let altM = altKm * 1000;
-        let vel = velocityMps;
-        let landed = false;
-        for (let i = 0; i < 6; i++) {
-          const step = stepRadialFreeFall(
-            altM,
-            vel,
-            Math.min(0.1, (dt * timeScale) / 60)
-          );
-          altM = step.altitudeM;
-          vel = step.radialVelocityMps;
-          if (step.landed) {
-            landed = true;
-            break;
-          }
+
+      let { altM, velMps } = physicsRef.current;
+      let totalSimDt = dt * timeScale;
+      let landed = false;
+
+      while (totalSimDt > 0 && !landed) {
+        const stepDt = Math.min(0.1, totalSimDt);
+        const step = stepRadialFreeFall(altM, velMps, stepDt);
+        altM = step.altitudeM;
+        velMps = step.radialVelocityMps;
+        landed = step.landed;
+        totalSimDt -= stepDt;
+      }
+
+      physicsRef.current = { altM, velMps };
+      setCurrentAltKm(altM / 1000);
+
+      if (landed) {
+        setIsFalling(false);
+        const angle = observerAngleRef.current;
+        if (angle >= 100 && angle <= 260) {
+          setDroppedFromBottom(true);
         }
-        setVelocityMps(vel);
-        if (landed) {
-          setIsFalling(false);
-          if (observerAngleDeg >= 100 && observerAngleDeg <= 260) {
-            setDroppedFromBottom(true);
-          }
-          return 0;
-        }
-        return altM / 1000;
-      });
+        return;
+      }
+
       raf = requestAnimationFrame(tick);
     };
+
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [isFalling, reducedMotion, velocityMps, observerAngleDeg]);
+  }, [isFalling, reducedMotion]);
 
   const dropApple = () => {
     if (reducedMotion) {
+      physicsRef.current = { altM: 0, velMps: 0 };
       setCurrentAltKm(0);
-      setVelocityMps(0);
       setIsFalling(false);
-      setDroppedFromBottom(true);
+      if (observerAngleDeg >= 100 && observerAngleDeg <= 260) {
+        setDroppedFromBottom(true);
+      }
       return;
     }
+    physicsRef.current = { altM: dropStartAltKm * 1000, velMps: 0 };
     setCurrentAltKm(dropStartAltKm);
-    setVelocityMps(0);
     setIsFalling(true);
   };
 
@@ -125,8 +135,8 @@ export function GravityLab() {
     setCameraFrame("global");
     setObserverCount(5);
     setDropStartAltKm(2400);
+    physicsRef.current = { altM: 2400 * 1000, velMps: 0 };
     setCurrentAltKm(2400);
-    setVelocityMps(0);
     setDroppedFromBottom(false);
     setShowGravityArrows(true);
     setShow3DMode(false);
@@ -382,9 +392,9 @@ export function GravityLab() {
                 value={[dropStartAltKm]}
                 onValueChange={([v]) => {
                   setIsFalling(false);
+                  physicsRef.current = { altM: v * 1000, velMps: 0 };
                   setDropStartAltKm(v);
                   setCurrentAltKm(v);
-                  setVelocityMps(0);
                 }}
               />
             </div>
